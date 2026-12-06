@@ -1,0 +1,91 @@
+;/*++
+;
+;Module Name:
+;    viostor-w2k.inf
+;
+;Abstract:
+;    VirtIO block device, ScsiPort miniport for Windows 2000 (x86).
+;    Hand-written from viostor.inx for the Windows Server 2003 DDK build:
+;    no NT$ARCH$ decorations, legacy virtio device (DEV_1001) only,
+;    no MSI settings and no catalog.
+;
+;Installation Notes:
+;    Put this file in the same folder as viostor.sys
+;    (driver\objfre_w2k_x86\i386 after "build -cZ"), then use
+;    Device Manager > Update Driver > "Have Disk" and point at that folder.
+;    The driver is not signed; accept the unsigned driver warning.
+;    Start QEMU with -device virtio-blk-pci,disable-modern=on,drive=...
+;
+;    The driver is boot start, and installing it also adds the
+;    CriticalDeviceDatabase entries Windows 2000 needs to boot from a
+;    virtio disk. To move the system disk to virtio, install the driver
+;    for a second (data) virtio disk first, then switch the boot disk.
+;
+;--*/
+
+[Version]
+Signature   = "$Windows NT$"
+Class       = SCSIAdapter
+ClassGUID   = {4D36E97B-E325-11CE-BFC1-08002BE10318}
+Provider    = %VENDOR%
+DriverVer   = 12/06/2026,50.6.101.58000
+
+[SourceDisksNames]
+1 = %DiskId1%,,,""
+
+[SourceDisksFiles]
+viostor.sys = 1,,
+
+[DestinationDirs]
+DefaultDestDir       = 12
+viostor_Files_Driver = 12
+
+[Manufacturer]
+%VENDOR% = VioStor
+
+[VioStor]
+%VioStorScsi.DeviceDesc% = scsi_inst, PCI\VEN_1AF4&DEV_1001&SUBSYS_00021AF4&REV_00, PCI\VEN_1AF4&DEV_1001
+
+[viostor_Files_Driver]
+viostor.sys,,,2
+
+[scsi_inst]
+CopyFiles = viostor_Files_Driver
+AddReg    = critical_device_addreg
+
+[scsi_inst.Services]
+AddService = viostor, 0x00000002, scsi_Service_Inst, scsi_EventLog_Inst
+
+[scsi_Service_Inst]
+DisplayName    = %VioStorScsi.Service.DispName%
+ServiceType    = 1 ;%SERVICE_KERNEL_DRIVER%
+StartType      = 0 ;%SERVICE_BOOT_START%
+ErrorControl   = 1 ;%SERVICE_ERROR_NORMAL%
+ServiceBinary  = %12%\viostor.sys
+LoadOrderGroup = SCSI miniport
+AddReg         = pnpsafe_pci_addreg
+
+[scsi_EventLog_Inst]
+AddReg = scsi_EventLog_AddReg
+
+[scsi_EventLog_AddReg]
+HKR, , EventMessageFile, 0x00020000, "%%SystemRoot%%\System32\IoLogMsg.dll"
+HKR, , TypesSupported,   0x00010001, 7
+
+; ScsiPort loads the miniport as a PnP PCI driver only with this value.
+[pnpsafe_pci_addreg]
+HKR, "Parameters\PnpInterface", "5", 0x00010001, 0x00000001
+
+; Lets the boot loader start viostor for these devices, so that Windows
+; can boot from a virtio disk.
+[critical_device_addreg]
+HKLM, "SYSTEM\CurrentControlSet\Control\CriticalDeviceDatabase\pci#ven_1af4&dev_1001&subsys_00021af4", "Service",   0x00000000, "viostor"
+HKLM, "SYSTEM\CurrentControlSet\Control\CriticalDeviceDatabase\pci#ven_1af4&dev_1001&subsys_00021af4", "ClassGUID", 0x00000000, "{4D36E97B-E325-11CE-BFC1-08002BE10318}"
+HKLM, "SYSTEM\CurrentControlSet\Control\CriticalDeviceDatabase\pci#ven_1af4&dev_1001", "Service",   0x00000000, "viostor"
+HKLM, "SYSTEM\CurrentControlSet\Control\CriticalDeviceDatabase\pci#ven_1af4&dev_1001", "ClassGUID", 0x00000000, "{4D36E97B-E325-11CE-BFC1-08002BE10318}"
+
+[Strings]
+VENDOR                       = "viostor for Windows 2000 (unofficial build)"
+VioStorScsi.DeviceDesc       = "VirtIO SCSI controller"
+VioStorScsi.Service.DispName = "VirtIO SCSI controller Service"
+DiskId1                      = "VirtIO SCSI controller Driver Disk #1"
