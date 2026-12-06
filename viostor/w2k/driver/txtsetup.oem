@@ -1,0 +1,30 @@
+; txtsetup.oem for the Windows 2000 (x86) viostor build, for installing
+; Windows 2000 directly onto a virtio disk with F6 during text-mode setup.
+;
+; Make a floppy (or floppy image) with these three files in its root:
+;     txtsetup.oem
+;     viostor.sys       driver\objfre_w2k_x86\i386\viostor.sys
+;     viostor.inf       viostor-w2k.inf, renamed to an 8.3 name
+; Press F6 when setup says "Press F6 if you need to install a third party
+; SCSI or RAID driver", then S, and pick the driver.
+; The disk must be a legacy virtio-blk device (disable-modern=on).
+
+[Disks]
+d1 = "VirtIO SCSI controller Driver Disk (Windows 2000)", \viostor.sys, \
+
+[Defaults]
+scsi = viostor_w2k
+
+[scsi]
+viostor_w2k = "VirtIO SCSI controller (Windows 2000, x86)"
+
+[Files.scsi.viostor_w2k]
+driver = d1, viostor.sys, viostor
+inf    = d1, viostor.inf
+
+[HardwareIds.scsi.viostor_w2k]
+id = "PCI\VEN_1AF4&DEV_1001&SUBSYS_00021AF4&REV_00", "viostor"
+id = "PCI\VEN_1AF4&DEV_1001", "viostor"
+
+[Config.viostor_w2k]
+value = Parameters\PnpInterface, 5, REG_DWORD, 1
