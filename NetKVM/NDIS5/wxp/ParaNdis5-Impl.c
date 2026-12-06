@@ -1294,6 +1294,7 @@ VOID ParaNdis5_SendPackets(IN NDIS_HANDLE MiniportAdapterContext,
     ParaNdis_ProcessTx(pContext, FALSE, FALSE);
 }
 
+#ifdef NDIS51_MINIPORT
 /**********************************************************
 NDIS procedure, not easy to test
 NDIS asks us to cancel packets with specified CancelID
@@ -1340,6 +1341,7 @@ VOID ParaNdis5_CancelSendPackets(IN NDIS_HANDLE MiniportAdapterContext,IN PVOID 
     }
     DEBUG_EXIT_STATUS(0, n);
 }
+#endif
 
 /**********************************************************
 Request to pause or resume data transmit

@@ -1,0 +1,16 @@
+# Shared VirtIO library (..\..\..\VirtIO), built here so that the
+# NDIS5 tree builds with the DDK without touching the VirtIO directory.
+TARGETNAME=virtiolib
+TARGETTYPE=DRIVER_LIBRARY
+TARGETPATH=obj
+
+# The 2003 DDK has no PCI_COMMON_HEADER, see osdep.h
+C_DEFINES=$(C_DEFINES) -DVIRTIO_NO_PCI_COMMON_HEADER
+
+INCLUDES=..\..\..\VirtIO
+
+SOURCES=..\..\..\VirtIO\VirtIOPCICommon.c \
+        ..\..\..\VirtIO\VirtIOPCILegacy.c \
+        ..\..\..\VirtIO\VirtIOPCIModern.c \
+        ..\..\..\VirtIO\VirtIORing.c      \
+        ..\..\..\VirtIO\VirtIORing-Packed.c

@@ -58,7 +58,9 @@ VOID ParaNdis5_IndicateConnect(PARANDIS_ADAPTER *pContext, BOOLEAN bConnected);
 
 
 //NDIS 5.1 related functions
+#ifdef NDIS51_MINIPORT
 VOID ParaNdis5_CancelSendPackets(IN NDIS_HANDLE MiniportAdapterContext,IN PVOID CancelId);
+#endif
 
 NDIS_STATUS ParaNdis5_StopSend(
     PARANDIS_ADAPTER *pContext,

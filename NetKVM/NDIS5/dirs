@@ -1,0 +1,8 @@
+#
+# Windows Server 2003 DDK build of the NDIS 5 NetKVM driver.
+# Run "build -cZ" from this directory in a DDK build environment.
+# The order matters: both libraries must exist before the driver links.
+#
+DIRS= virtiolib \
+      Common    \
+      wxp

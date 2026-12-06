@@ -16,6 +16,12 @@
 
 #include <ntddk.h>
 
+#ifdef VIRTIO_NO_PCI_COMMON_HEADER
+// Old DDKs (e.g. Windows Server 2003 DDK) only have PCI_COMMON_CONFIG, whose
+// leading fields have the same layout as PCI_COMMON_HEADER.
+typedef PCI_COMMON_CONFIG PCI_COMMON_HEADER, *PPCI_COMMON_HEADER;
+#endif
+
 #define ENOSPC 1
 
 #if !defined(__cplusplus) && !defined(bool)

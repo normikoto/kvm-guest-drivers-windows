@@ -2500,6 +2500,7 @@ VOID ParaNdis_VirtIODisableIrqSynchronized(PARANDIS_ADAPTER *pContext, ULONG int
     ParaNdis_DebugHistory(pContext, hopDPC, (PVOID)0x10, interruptSource, FALSE, 0);
 }
 
+#ifdef NDIS51_MINIPORT
 /**********************************************************
 Common handler of PnP events
 Parameters:
@@ -2539,6 +2540,7 @@ VOID ParaNdis_OnPnPEvent(
     if (pContext->nPnpEventIndex > sizeof(pContext->PnpEvents)/sizeof(pContext->PnpEvents[0]))
         pContext->nPnpEventIndex = 0;
 }
+#endif
 
 static BOOLEAN SendControlMessage(
     PARANDIS_ADAPTER *pContext,

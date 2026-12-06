@@ -40,7 +40,10 @@ static ULONG            gID = 0;
 /******************************************************
 Unload handler, only responsibility is cleanup WPP
 *******************************************************/
+#ifndef NETKVM_DDK2003
+// role type declaration; the Windows Server 2003 DDK has no DRIVER_UNLOAD
 DRIVER_UNLOAD ParaVirtualNICUnload;
+#endif
 static VOID ParaVirtualNICUnload(IN  PDRIVER_OBJECT  pDriverObject)
 {
     DEBUG_ENTRY(0);

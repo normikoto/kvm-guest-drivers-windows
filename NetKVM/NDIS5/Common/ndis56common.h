@@ -72,6 +72,12 @@
 // PARANDIS_MAJOR_DRIVER_VERSION
 // PARANDIS_MINOR_DRIVER_VERSION
 
+#if !defined(NDIS_MINIPORT_MAJOR_VERSION) && !defined(NDIS_MINIPORT_MINOR_VERSION) && defined(NDIS50_MINIPORT)
+// older DDK ndis.h headers do not define these for NDIS 5.0 miniports
+#define NDIS_MINIPORT_MAJOR_VERSION 5
+#define NDIS_MINIPORT_MINOR_VERSION 0
+#endif
+
 #if !defined(NDIS_MINIPORT_MAJOR_VERSION) || !defined(NDIS_MINIPORT_MINOR_VERSION)
 #error "Something is wrong with NDIS environment"
 #endif
@@ -465,8 +471,10 @@ typedef struct _tagPARANDIS_ADAPTER
     /* total of Rx buffer in turnaround */
     UINT                    NetMaxReceiveBuffers;
     struct VirtIOBufferDescriptor *sgTxGatherTable;
+#ifdef NDIS51_MINIPORT
     UINT                    nPnpEventIndex;
     NDIS_DEVICE_PNP_EVENT   PnpEvents[16];
+#endif
     tOffloadSettings        Offload;
     NDIS_OFFLOAD_PARAMETERS InitialOffloadParameters;
     // we keep these members common for XP and Vista
@@ -604,11 +612,14 @@ ParaNDIS_IsQueueInterruptEnabled(struct virtqueue * _vq)
     return virtqueue_is_interrupt_enabled(_vq);
 }
 
+#ifdef NDIS51_MINIPORT
+// PnP event notifications exist only in NDIS 5.1
 VOID ParaNdis_OnPnPEvent(
     PARANDIS_ADAPTER *pContext,
     NDIS_DEVICE_PNP_EVENT pEvent,
     PVOID   pInfo,
     ULONG   ulSize);
+#endif
 
 BOOLEAN ParaNdis_OnLegacyInterrupt(
     PARANDIS_ADAPTER *pContext,

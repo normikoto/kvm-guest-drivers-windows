@@ -1,0 +1,14 @@
+TARGETNAME=ndiscommon
+TARGETTYPE=DRIVER_LIBRARY
+TARGETPATH=obj
+
+C_DEFINES=$(C_DEFINES) -DNDIS_MINIPORT_DRIVER -DNDIS50_MINIPORT=1 -DBINARY_COMPATIBLE=0 \
+          -DVIRTIO_NO_PCI_COMMON_HEADER
+
+INCLUDES=.;..\..\..\VirtIO;..\ddk2003
+
+SOURCES=ParaNdis-Common.c \
+        ParaNdis-Debug.c  \
+        ParaNdis-Oid.c    \
+        ParaNdis-VirtIO.c \
+        sw-offload.c

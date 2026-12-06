@@ -1,0 +1,23 @@
+TARGETNAME=netkvm
+TARGETTYPE=DRIVER
+TARGETPATH=obj
+
+# Version stamp: 50.<rhel>.<build major>.<build minor>, matching the
+# MSBuild defaults in Tools\Driver.RHEL.props. Also used by parandis.rc.
+NETKVM_VERSION_DEFINES=-D_NT_TARGET_MAJ=50 -D_RHEL_RELEASE_VERSION_=6 \
+                       -D_BUILD_MAJOR_VERSION_=101 -D_BUILD_MINOR_VERSION_=58000
+
+C_DEFINES=$(C_DEFINES) -DNDIS_MINIPORT_DRIVER -DNDIS50_MINIPORT=1 -DBINARY_COMPATIBLE=0 \
+          -DVIRTIO_NO_PCI_COMMON_HEADER -DNETKVM_DDK2003 \
+          $(NETKVM_VERSION_DEFINES)
+
+INCLUDES=.;..\Common;..\..\..\VirtIO;..\..\..\Tools;..\ddk2003
+
+TARGETLIBS=$(DDK_LIB_PATH)\ndis.lib            \
+           ..\Common\$(O)\ndiscommon.lib       \
+           ..\virtiolib\$(O)\virtiolib.lib
+
+SOURCES=ParaNdis5-Driver.c \
+        ParaNdis5-Impl.c   \
+        ParaNdis5-Oid.c    \
+        parandis.rc
