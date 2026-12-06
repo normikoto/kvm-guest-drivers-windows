@@ -140,6 +140,10 @@ static NDIS_STATUS ParaNdis5_Initialize(OUT PNDIS_STATUS OpenErrorStatus,
         if (status == NDIS_STATUS_SUCCESS)
         {
             ParaNdis_DebugRegisterMiniport(pContext, TRUE);
+#ifndef NDIS51_MINIPORT
+            // NDIS 5.0 has no AdapterShutdownHandler in the characteristics
+            NdisMRegisterAdapterShutdownHandler(MiniportAdapterHandle, pContext, ParaNdis5_Shutdown);
+#endif
             ParaNdis_IndicateConnect(pContext, FALSE, TRUE);
             ParaNdis5_StopSend(pContext, FALSE, NULL);
             ParaNdis5_StopReceive(pContext, FALSE, NULL);
@@ -315,6 +319,9 @@ static VOID ParaNdis5_Halt(
 
     ParaNdis_DebugHistory(pContext, hopHalt, NULL, 1, 0, 0);
 
+#ifndef NDIS51_MINIPORT
+    NdisMDeregisterAdapterShutdownHandler(pContext->MiniportHandle);
+#endif
     NdisCancelTimer(&pContext->ConnectTimer, &bUnused);
     NdisResetEvent(&pContext->HaltEvent);
     if (NDIS_STATUS_PENDING != ParaNdis5_StopSend(pContext, TRUE, OnSendStopped))
@@ -359,6 +366,7 @@ static VOID ParaNdis5_MiniportISR(OUT PBOOLEAN InterruptRecognized,
     DEBUG_EXIT_STATUS(7, (ULONG)b);
 }
 
+#ifdef NDIS51_MINIPORT
 /*************************************************************
 Parameters:
 
@@ -373,6 +381,7 @@ VOID ParaNdis5_PnPEventNotify(IN NDIS_HANDLE MiniportAdapterContext,
     PARANDIS_ADAPTER *pContext = (PARANDIS_ADAPTER *)MiniportAdapterContext;
     ParaNdis_OnPnPEvent(pContext, PnPEvent, InformationBuffer, InformationBufferLength);
 }
+#endif
 
 /*************************************************************
 Driver's entry point
@@ -424,9 +433,11 @@ NDIS_STATUS DriverEntry(PVOID DriverObject,PVOID RegistryPath)
         chars.ResetHandler              = ParaNdis5_Reset;
         chars.CheckForHangHandler       = ParaNdis5_CheckForHang; //optional
 
+#ifdef NDIS51_MINIPORT
         chars.CancelSendPacketsHandler  = ParaNdis5_CancelSendPackets;
         chars.PnPEventNotifyHandler     = ParaNdis5_PnPEventNotify;
         chars.AdapterShutdownHandler    = ParaNdis5_Shutdown;
+#endif
 
         status = NdisMRegisterMiniport(
             DriverHandle,
