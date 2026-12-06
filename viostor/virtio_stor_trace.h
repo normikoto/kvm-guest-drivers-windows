@@ -65,7 +65,37 @@ extern int nViostorDebugLevel;
 #define TRACE_LEVEL_RESERVED9   9
 #endif
 
+#if defined(_MSC_VER) && _MSC_VER < 1400
+/*
+ * Compilers before Visual C++ 2005 (e.g. the Windows Server 2003 DDK) have
+ * no variadic macros, so RhelDbgPrint is a function that formats into a
+ * buffer, as DPrintf in kdebugprint.h. In free builds the conditional
+ * expression keeps the call sites compiling while the call and its
+ * format string are optimized away.
+ */
+#include <ntstrsafe.h>
+static __inline void RhelDbgPrintFunc(int Level, const char *MSG, ...)
+{
 #if DBG
+    char buf[256];
+    va_list list;
+    if ((!bDebugPrint) || Level > nViostorDebugLevel)
+        return;
+    va_start(list, MSG);
+    if (RtlStringCbVPrintfA(buf, sizeof(buf), MSG, list) != STATUS_INVALID_PARAMETER)
+        VirtioDebugPrintProc("%s", buf);
+    va_end(list);
+#else
+    UNREFERENCED_PARAMETER(Level);
+    UNREFERENCED_PARAMETER(MSG);
+#endif
+}
+#if DBG
+#define RhelDbgPrint RhelDbgPrintFunc
+#else
+#define RhelDbgPrint 1 ? (void)0 : RhelDbgPrintFunc
+#endif
+#elif DBG
 #define RhelDbgPrint(Level, MSG, ...) \
     if ((!bDebugPrint) || Level > nViostorDebugLevel) {} \
     else VirtioDebugPrintProc (MSG, __VA_ARGS__)
