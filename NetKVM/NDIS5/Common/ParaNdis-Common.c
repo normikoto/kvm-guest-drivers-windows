@@ -337,8 +337,8 @@ static void ReadNicConfiguration(PARANDIS_ADAPTER *pContext, PUCHAR *ppNewMACAdd
             pContext->bBatchReceive      = pConfiguration->BatchReceive.ulValue != 0;
             pContext->bDoHardwareChecksum = pConfiguration->UseSwTxChecksum.ulValue == 0;
             pContext->bDoGuestChecksumOnReceive = pConfiguration->OffloadGuestCS.ulValue != 0;
-            pContext->bDoIPCheckTx = pConfiguration->IPPacketsCheck.ulValue & 1;
-            pContext->bDoIPCheckRx = pConfiguration->IPPacketsCheck.ulValue & 2;
+            pContext->bDoIPCheckTx = (pConfiguration->IPPacketsCheck.ulValue & 1) != 0;
+            pContext->bDoIPCheckRx = (pConfiguration->IPPacketsCheck.ulValue & 2) != 0;
             pContext->Offload.flagsValue = 0;
             // TX caps: 1 - TCP, 2 - UDP, 4 - IP, 8 - TCPv6, 16 - UDPv6
             if (pConfiguration->OffloadTxChecksum.ulValue & 1) pContext->Offload.flagsValue |= osbT4TcpChecksum | osbT4TcpOptionsChecksum;
@@ -690,11 +690,14 @@ NDIS_STATUS ParaNdis_InitializeContext(
 
     if (GetAdapterResources(pContext->MiniportHandle, pResourceList, &pContext->AdapterResources))
     {
+#ifdef CM_RESOURCE_INTERRUPT_MESSAGE
+        // message-signaled interrupts do not exist before Vista
         if (pContext->AdapterResources.InterruptFlags & CM_RESOURCE_INTERRUPT_MESSAGE)
         {
             DPrintf(0, ("[%s] Message interrupt assigned", __FUNCTION__));
             pContext->bUsingMSIX = TRUE;
         }
+#endif
 
         nt_status = virtio_device_initialize(
             &pContext->IODevice,
@@ -2664,7 +2667,7 @@ static VOID ParaNdis_DeviceFiltersUpdateAddresses(PARANDIS_ADAPTER *pContext)
 
 static VOID SetSingleVlanFilter(PARANDIS_ADAPTER *pContext, ULONG vlanId, BOOLEAN bOn, int levelIfOK)
 {
-    u16 val = vlanId & 0xfff;
+    u16 val = (u16)(vlanId & 0xfff);
     UCHAR cmd = bOn ? VIRTIO_NET_CTRL_VLAN_ADD : VIRTIO_NET_CTRL_VLAN_DEL;
     SendControlMessage(pContext, VIRTIO_NET_CTRL_VLAN, cmd, &val, sizeof(val), NULL, 0, levelIfOK);
 }

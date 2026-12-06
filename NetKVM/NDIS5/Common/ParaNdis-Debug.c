@@ -42,8 +42,12 @@ int bDebugPrint = 1;
 
 static NDIS_SPIN_LOCK CrashLock;
 
-static KBUGCHECK_REASON_CALLBACK_ROUTINE ParaNdis_OnBugCheck;
 static VOID ParaNdis_PrepareBugCheckData();
+
+// Bugcheck reason callbacks (XP SP1 and later) are not in the Windows 2000
+// headers of the 2003 DDK; on Windows 2000 they would never be registered.
+#ifndef NETKVM_DDK2003
+static KBUGCHECK_REASON_CALLBACK_ROUTINE ParaNdis_OnBugCheck;
 
 typedef BOOLEAN (*KeRegisterBugCheckReasonCallbackType) (
     __out PKBUGCHECK_REASON_CALLBACK_RECORD CallbackRecord,
@@ -55,6 +59,8 @@ typedef BOOLEAN (*KeRegisterBugCheckReasonCallbackType) (
 typedef BOOLEAN (*KeDeregisterBugCheckReasonCallbackType) (
     __inout PKBUGCHECK_REASON_CALLBACK_RECORD CallbackRecord
     );
+
+#endif // NETKVM_DDK2003
 
 typedef ULONG (*vDbgPrintExType)(
     __in ULONG ComponentId,
@@ -72,6 +78,7 @@ static ULONG DummyPrintProcedure(
 {
     return 0;
 }
+#ifndef NETKVM_DDK2003
 static BOOLEAN KeRegisterBugCheckReasonCallbackDummyProc(
     __out PKBUGCHECK_REASON_CALLBACK_RECORD CallbackRecord,
     __in PKBUGCHECK_REASON_CALLBACK_ROUTINE CallbackRoutine,
@@ -90,10 +97,12 @@ BOOLEAN KeDeregisterBugCheckReasonCallbackDummyProc(
     return FALSE;
 }
 
-static vDbgPrintExType PrintProcedure = DummyPrintProcedure;
 static KeRegisterBugCheckReasonCallbackType BugCheckRegisterCallback = KeRegisterBugCheckReasonCallbackDummyProc;
 static KeDeregisterBugCheckReasonCallbackType BugCheckDeregisterCallback = KeDeregisterBugCheckReasonCallbackDummyProc;
 KBUGCHECK_REASON_CALLBACK_RECORD CallbackRecord;
+#endif // NETKVM_DDK2003
+
+static vDbgPrintExType PrintProcedure = DummyPrintProcedure;
 
 #if !defined(WPP_EVENT_TRACING) || defined(WPP_USE_BYPASS)
 #if defined(DPFLTR_MASK)
@@ -187,19 +196,24 @@ static void AnotherDbgBreak()
 
 void ParaNdis_DebugInitialize(PVOID DriverObject,PVOID RegistryPath)
 {
-    NDIS_STRING usRegister, usDeregister, usPrint;
-    PVOID pr, pd;
+    NDIS_STRING usPrint;
+    PVOID pd;
+#ifndef NETKVM_DDK2003
+    NDIS_STRING usRegister, usDeregister;
+    PVOID pr;
     BOOLEAN res;
+#endif
     WPP_INIT_TRACING(DriverObject, RegistryPath);
 
     NdisAllocateSpinLock(&CrashLock);
-    KeInitializeCallbackRecord(&CallbackRecord);
     ParaNdis_PrepareBugCheckData();
     NdisInitUnicodeString(&usPrint, L"vDbgPrintEx");
-    NdisInitUnicodeString(&usRegister, L"KeRegisterBugCheckReasonCallback");
-    NdisInitUnicodeString(&usDeregister, L"KeDeregisterBugCheckReasonCallback");
     pd = MmGetSystemRoutineAddress(&usPrint);
     if (pd) PrintProcedure = (vDbgPrintExType)pd;
+#ifndef NETKVM_DDK2003
+    KeInitializeCallbackRecord(&CallbackRecord);
+    NdisInitUnicodeString(&usRegister, L"KeRegisterBugCheckReasonCallback");
+    NdisInitUnicodeString(&usDeregister, L"KeDeregisterBugCheckReasonCallback");
     pr = MmGetSystemRoutineAddress(&usRegister);
     pd = MmGetSystemRoutineAddress(&usDeregister);
     if (pr && pd)
@@ -209,6 +223,7 @@ void ParaNdis_DebugInitialize(PVOID DriverObject,PVOID RegistryPath)
     }
     res = BugCheckRegisterCallback(&CallbackRecord, ParaNdis_OnBugCheck, KbCallbackSecondaryDumpData, "NetKvm");
     DPrintf(0, ("[%s] Crash callback %sregistered", __FUNCTION__, res ? "" : "NOT "));
+#endif
 
 #ifdef OVERRIDE_DEBUG_BREAK
     if (sizeof(PVOID) == sizeof(ULONG))
@@ -239,7 +254,9 @@ void ParaNdis_DebugCleanup(PDRIVER_OBJECT  pDriverObject)
         RtlCopyMemory(pDbgBreakPoint, DbgBreakPointChunk, sizeof(DbgBreakPointChunk));
     }
 #endif
+#ifndef NETKVM_DDK2003
     BugCheckDeregisterCallback(&CallbackRecord);
+#endif
     WPP_CLEANUP(pDriverObject);
 }
 
@@ -300,6 +317,7 @@ void ParaNdis_DebugRegisterMiniport(PARANDIS_ADAPTER *pContext, BOOLEAN bRegiste
     NdisReleaseSpinLock(&CrashLock);
 }
 
+#ifndef NETKVM_DDK2003
 static UINT FillDataOnBugCheck()
 {
     UINT i, n = 0;
@@ -358,6 +376,7 @@ VOID ParaNdis_OnBugCheck(
         }
     }
 }
+#endif // NETKVM_DDK2003
 
 #if defined(ENABLE_HISTORY_LOG)
 void ParaNdis_DebugHistory(

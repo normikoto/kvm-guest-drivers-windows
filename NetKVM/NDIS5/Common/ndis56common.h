@@ -65,6 +65,27 @@
 #include "IONetDescriptor.h"
 #include "DebugData.h"
 
+#ifdef NETKVM_DDK2003
+// helpers the Windows 2000 headers of the Windows Server 2003 DDK lack
+#ifndef min
+#define min(a,b) (((a) < (b)) ? (a) : (b))
+#endif
+
+#ifndef InterlockedOr
+static __inline LONG ParaNdis_InterlockedOr(PLONG Target, LONG Set)
+{
+    LONG Old, Current = *Target;
+    do
+    {
+        Old = Current;
+        Current = InterlockedCompareExchange(Target, Old | Set, Old);
+    } while (Current != Old);
+    return Old;
+}
+#define InterlockedOr ParaNdis_InterlockedOr
+#endif
+#endif
+
 // those stuff defined in NDIS
 //NDIS_MINIPORT_MAJOR_VERSION
 //NDIS_MINIPORT_MINOR_VERSION
@@ -550,12 +571,12 @@ BOOLEAN FORCEINLINE IsValidVlanId(PARANDIS_ADAPTER *pContext, ULONG VlanID)
 
 BOOLEAN FORCEINLINE IsVlanSupported(PARANDIS_ADAPTER *pContext)
 {
-    return pContext->ulPriorityVlanSetting & 2;
+    return (pContext->ulPriorityVlanSetting & 2) != 0;
 }
 
 BOOLEAN FORCEINLINE IsPrioritySupported(PARANDIS_ADAPTER *pContext)
 {
-    return pContext->ulPriorityVlanSetting & 1;
+    return (pContext->ulPriorityVlanSetting & 1) != 0;
 }
 
 BOOLEAN ParaNdis_ValidateMacAddress(

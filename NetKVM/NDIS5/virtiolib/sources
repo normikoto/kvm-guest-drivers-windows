@@ -1,5 +1,7 @@
 # Shared VirtIO library (..\..\..\VirtIO), built here so that the
 # NDIS5 tree builds with the DDK without touching the VirtIO directory.
+# BUILD only handles sources in this directory or its parent, so each
+# .c file here just #includes the real one from the VirtIO directory.
 TARGETNAME=virtiolib
 TARGETTYPE=DRIVER_LIBRARY
 TARGETPATH=obj
@@ -9,8 +11,8 @@ C_DEFINES=$(C_DEFINES) -DVIRTIO_NO_PCI_COMMON_HEADER
 
 INCLUDES=..\..\..\VirtIO
 
-SOURCES=..\..\..\VirtIO\VirtIOPCICommon.c \
-        ..\..\..\VirtIO\VirtIOPCILegacy.c \
-        ..\..\..\VirtIO\VirtIOPCIModern.c \
-        ..\..\..\VirtIO\VirtIORing.c      \
-        ..\..\..\VirtIO\VirtIORing-Packed.c
+SOURCES=VirtIOPCICommon.c \
+        VirtIOPCILegacy.c \
+        VirtIOPCIModern.c \
+        VirtIORing.c      \
+        VirtIORing-Packed.c
