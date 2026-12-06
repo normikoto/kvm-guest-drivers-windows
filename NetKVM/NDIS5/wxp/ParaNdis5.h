@@ -31,6 +31,31 @@
 
 #include "ndis56common.h"
 
+#ifndef NDIS51_MINIPORT
+// NDIS 5.0 (Windows 2000) carries only the 802.1p priority, in the per-packet
+// info slot NDIS 5.1 renamed from Ieee8021pPriority to Ieee8021QInfo, and has
+// no NDIS_PACKET_8021Q_INFO. Same layout as NDIS 5.1: priority in bits 0-2.
+#define Ieee8021QInfo Ieee8021pPriority
+
+#pragma warning(push)
+#pragma warning(disable:4201) // nameless struct/union, as in the NDIS 5.1 ndis.h
+typedef struct _NDIS_PACKET_8021Q_INFO
+{
+    union
+    {
+        struct
+        {
+            UINT32 UserPriority      : 3;
+            UINT32 CanonicalFormatId : 1;
+            UINT32 VlanId            : 12;
+            UINT32 Reserved          : 16;
+        } TagHeader;
+        PVOID Value;
+    };
+} NDIS_PACKET_8021Q_INFO, *PNDIS_PACKET_8021Q_INFO;
+#pragma warning(pop)
+#endif
+
 
 NDIS_STATUS ParaNdis5_SetOID(IN NDIS_HANDLE MiniportAdapterContext,
                                             IN NDIS_OID Oid,
