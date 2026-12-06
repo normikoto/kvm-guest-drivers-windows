@@ -1,0 +1,26 @@
+# viostor.sys as a ScsiPort miniport (USE_SCSIPORT, see viostor_port.h).
+# BUILD only handles sources in this directory or its parent, so each
+# .c and .rc file here just #includes the real one from ..\..
+TARGETNAME=viostor
+TARGETTYPE=DRIVER
+TARGETPATH=obj
+
+# Version stamp: 50.<rhel>.<build major>.<build minor>, matching the
+# MSBuild defaults in Tools\Driver.RHEL.props. Also used by viostor.rc.
+VIOSTOR_VERSION_DEFINES=-D_NT_TARGET_MAJ=50 -D_RHEL_RELEASE_VERSION_=6 \
+                        -D_BUILD_MAJOR_VERSION_=101 -D_BUILD_MINOR_VERSION_=58000
+
+# The 2003 DDK has no PCI_COMMON_HEADER, see osdep.h
+C_DEFINES=$(C_DEFINES) -DUSE_SCSIPORT -DVIRTIO_NO_PCI_COMMON_HEADER \
+          $(VIOSTOR_VERSION_DEFINES)
+
+INCLUDES=..\..;..\..\..\VirtIO;..\..\..\Tools
+
+TARGETLIBS=$(DDK_LIB_PATH)\scsiport.lib       \
+           ..\virtiolib\$(O)\virtiolib.lib
+
+SOURCES=virtio_pci.c            \
+        virtio_stor.c           \
+        virtio_stor_hw_helper.c \
+        virtio_stor_utils.c     \
+        viostor.rc

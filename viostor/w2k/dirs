@@ -1,0 +1,8 @@
+#
+# Windows Server 2003 DDK build of viostor as a ScsiPort miniport for
+# Windows 2000. Run "build -cZ" from this directory in a DDK build
+# environment. The order matters: virtiolib must exist before the
+# driver links.
+#
+DIRS= virtiolib \
+      driver
