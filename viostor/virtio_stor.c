@@ -1329,7 +1329,7 @@ VirtIoBuildIo(
     RhelDbgPrint(TRACE_LEVEL_VERBOSE, " Srb = 0x%p\n", Srb);
 
 #ifdef DBG
-    InterlockedIncrement((LONG volatile*)&adaptExt->srb_cnt);
+    InterlockedIncrement((PLONG)&adaptExt->srb_cnt);
 #endif
     if(SRB_PATH_ID(Srb) || SRB_TARGET_ID(Srb) || SRB_LUN(Srb) || ((adaptExt->removed == TRUE))) {
         CompleteRequestWithStatus(DeviceExtension, (PSRB_TYPE)Srb, SRB_STATUS_NO_DEVICE);
@@ -1558,8 +1558,8 @@ RhelScsiGetInquiryData(
         }
 
         if(dataLen >= 0x18) {
-            UCHAR len = strlen(adaptExt->sn);
-            SerialPage->PageLength = min(BLOCK_SERIAL_STRLEN, len);
+            UCHAR len = (UCHAR)strlen(adaptExt->sn);
+            SerialPage->PageLength = (UCHAR)min(BLOCK_SERIAL_STRLEN, len);
             RhelDbgPrint(TRACE_LEVEL_INFORMATION, "PageLength = %d (%d)\n", SerialPage->PageLength, len);
             StorPortCopyMemory(&SerialPage->SerialNumber, &adaptExt->sn, SerialPage->PageLength);
             SRB_SET_DATA_TRANSFER_LENGTH(Srb, (sizeof(VPD_SERIAL_NUMBER_PAGE) + SerialPage->PageLength));
@@ -1927,7 +1927,7 @@ CompleteSRB(
 {
     PADAPTER_EXTENSION adaptExt= (PADAPTER_EXTENSION)DeviceExtension;
 #ifdef DBG
-    InterlockedDecrement((LONG volatile*)&adaptExt->srb_cnt);
+    InterlockedDecrement((PLONG)&adaptExt->srb_cnt);
 #endif
     StorPortNotification(RequestComplete,
                          DeviceExtension,
@@ -2054,12 +2054,12 @@ ReportDeviceIdentifier(
     PVPD_IDENTIFICATION_PAGE       IdentificationPage = NULL;
     PVPD_IDENTIFICATION_DESCRIPTOR IdentificationDescr = NULL;
     PADAPTER_EXTENSION  adaptExt = (PADAPTER_EXTENSION)DeviceExtension;
-    UCHAR len = strlen(adaptExt->sn);
+    UCHAR len = (UCHAR)strlen(adaptExt->sn);
 
     IdentificationPage = (PVPD_IDENTIFICATION_PAGE)SRB_DATA_BUFFER(Srb);
     IdentificationDescr = (PVPD_IDENTIFICATION_DESCRIPTOR)IdentificationPage->Descriptors;
     if (len) {
-        IdentificationDescr->IdentifierLength = min(BLOCK_SERIAL_STRLEN, len);
+        IdentificationDescr->IdentifierLength = (UCHAR)min(BLOCK_SERIAL_STRLEN, len);
         IdentificationDescr->CodeSet = VpdCodeSetAscii;
         IdentificationDescr->IdentifierType = VpdIdentifierTypeVendorSpecific;
         StorPortCopyMemory(&IdentificationDescr->Identifier, &adaptExt->sn, IdentificationDescr->IdentifierLength);
@@ -2068,14 +2068,14 @@ ReportDeviceIdentifier(
         IdentificationDescr->CodeSet = VpdCodeSetBinary;
         IdentificationDescr->IdentifierType = VpdIdentifierTypeEUI64;
         IdentificationDescr->IdentifierLength = 8;
-        IdentificationDescr->Identifier[0] = (adaptExt->system_io_bus_number >> 12) & 0xF;
-        IdentificationDescr->Identifier[1] = (adaptExt->system_io_bus_number >> 8) & 0xF;
-        IdentificationDescr->Identifier[2] = (adaptExt->system_io_bus_number >> 4) & 0xF;
-        IdentificationDescr->Identifier[3] = adaptExt->system_io_bus_number & 0xF;
-        IdentificationDescr->Identifier[4] = (adaptExt->slot_number >> 12) & 0xF;
-        IdentificationDescr->Identifier[5] = (adaptExt->slot_number >> 8) & 0xF;
-        IdentificationDescr->Identifier[6] = (adaptExt->slot_number >> 4) & 0xF;
-        IdentificationDescr->Identifier[7] = adaptExt->slot_number & 0xF;
+        IdentificationDescr->Identifier[0] = (UCHAR)((adaptExt->system_io_bus_number >> 12) & 0xF);
+        IdentificationDescr->Identifier[1] = (UCHAR)((adaptExt->system_io_bus_number >> 8) & 0xF);
+        IdentificationDescr->Identifier[2] = (UCHAR)((adaptExt->system_io_bus_number >> 4) & 0xF);
+        IdentificationDescr->Identifier[3] = (UCHAR)(adaptExt->system_io_bus_number & 0xF);
+        IdentificationDescr->Identifier[4] = (UCHAR)((adaptExt->slot_number >> 12) & 0xF);
+        IdentificationDescr->Identifier[5] = (UCHAR)((adaptExt->slot_number >> 8) & 0xF);
+        IdentificationDescr->Identifier[6] = (UCHAR)((adaptExt->slot_number >> 4) & 0xF);
+        IdentificationDescr->Identifier[7] = (UCHAR)(adaptExt->slot_number & 0xF);
     }
     IdentificationPage->PageLength = sizeof(VPD_IDENTIFICATION_DESCRIPTOR) + IdentificationDescr->IdentifierLength;
     SRB_SET_DATA_TRANSFER_LENGTH(Srb, (sizeof(VPD_IDENTIFICATION_PAGE) +
@@ -2130,7 +2130,7 @@ VioStorCompleteRequest(
         while ((vbr = (pblk_req)virtqueue_get_buf(vq, &len)) != NULL) {
             InsertTailList(&complete_list, &vbr->list_entry);
 #ifdef DBG
-            InterlockedDecrement((LONG volatile*)&adaptExt->inqueue_cnt);
+            InterlockedDecrement((PLONG)&adaptExt->inqueue_cnt);
 #endif
         }
     } while (!virtqueue_enable_cb(vq));
@@ -2151,7 +2151,7 @@ VioStorCompleteRequest(
                     (cdb->CDB6INQUIRY3.EnableVitalProductData == 1)) {
                     PVPD_SERIAL_NUMBER_PAGE SerialPage;
                     ULONG dataLen = SRB_DATA_TRANSFER_LENGTH(Srb);
-                    UCHAR len = strlen(adaptExt->sn);
+                    UCHAR len = (UCHAR)strlen(adaptExt->sn);
 
                     SerialPage = (PVPD_SERIAL_NUMBER_PAGE)SRB_DATA_BUFFER(Srb);
                     RhelDbgPrint(TRACE_LEVEL_INFORMATION, "dataLen = %d\n", dataLen);
@@ -2160,7 +2160,7 @@ VioStorCompleteRequest(
                     SerialPage->DeviceTypeQualifier = DEVICE_CONNECTED;
                     SerialPage->PageCode = VPD_SERIAL_NUMBER;
 
-                    SerialPage->PageLength = min(BLOCK_SERIAL_STRLEN, len);
+                    SerialPage->PageLength = (UCHAR)min(BLOCK_SERIAL_STRLEN, len);
                     StorPortCopyMemory(&SerialPage->SerialNumber, &adaptExt->sn, SerialPage->PageLength);
                     RhelDbgPrint(TRACE_LEVEL_FATAL, "PageLength = %d (%d)\n", SerialPage->PageLength, len);
 

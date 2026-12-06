@@ -116,7 +116,7 @@ RhelDoFlush(
         VioStorVQUnlock(DeviceExtension, MessageId, &LockHandle, FALSE);
         result = TRUE;
 #ifdef DBG
-        InterlockedIncrement((LONG volatile*)&adaptExt->inqueue_cnt);
+        InterlockedIncrement((PLONG)&adaptExt->inqueue_cnt);
 #endif
     }
     else {
@@ -187,7 +187,7 @@ RhelDoReadWrite(PVOID DeviceExtension,
         notify = virtqueue_kick_prepare(vq);
         VioStorVQUnlock(DeviceExtension, MessageId, &LockHandle, FALSE);
 #ifdef DBG
-        InterlockedIncrement((LONG volatile*)&adaptExt->inqueue_cnt);
+        InterlockedIncrement((PLONG)&adaptExt->inqueue_cnt);
 #endif
         result = TRUE;
     }
@@ -325,7 +325,7 @@ RhelDoUnMap(
         notify = virtqueue_kick_prepare(vq);
         VioStorVQUnlock(DeviceExtension, MessageId, &LockHandle, FALSE);
 #ifdef DBG
-        InterlockedIncrement((LONG volatile*)&adaptExt->inqueue_cnt);
+        InterlockedIncrement((PLONG)&adaptExt->inqueue_cnt);
 #endif
         result = TRUE;
     }
@@ -413,7 +413,7 @@ RhelGetSerialNumber(
         VioStorVQUnlock(DeviceExtension, MessageId, &LockHandle, FALSE);
         result = TRUE;
 #ifdef DBG
-        InterlockedIncrement((LONG volatile*)&adaptExt->inqueue_cnt);
+        InterlockedIncrement((PLONG)&adaptExt->inqueue_cnt);
 #endif
     }
     else {

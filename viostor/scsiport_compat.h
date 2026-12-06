@@ -288,6 +288,14 @@ typedef struct _VPD_IDENTIFICATION_PAGE {
 #pragma warning(pop)
 #endif /* SCSIOP_READ16 */
 
+/* storport.h brings min()/max() in; the Windows 2000 headers do not. */
+#ifndef min
+#define min(a,b) (((a) < (b)) ? (a) : (b))
+#endif
+#ifndef max
+#define max(a,b) (((a) > (b)) ? (a) : (b))
+#endif
+
 typedef SCSI_PHYSICAL_ADDRESS STOR_PHYSICAL_ADDRESS, *PSTOR_PHYSICAL_ADDRESS;
 
 /*
