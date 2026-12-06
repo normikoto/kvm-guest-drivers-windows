@@ -35,7 +35,7 @@
 
 #include <ntddk.h>
 
-#include <storport.h>
+#include "viostor_port.h"
 
 #include "osdep.h"
 #include "virtio_pci.h"

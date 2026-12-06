@@ -182,6 +182,25 @@ static void *pci_map_address_range(void *context, int bar, size_t offset, size_t
     if (bar < PCI_TYPE0_ADDRESSES) {
         PVIRTIO_BAR pBar = &adaptExt->pci_bars[bar];
         if (pBar->pBase == NULL) {
+#ifndef USE_STORPORT
+            if (!ScsiPortValidateRange(
+                adaptExt,
+                PCIBus,
+                adaptExt->system_io_bus_number,
+                pBar->BasePA,
+                pBar->uLength,
+                !!pBar->bPortSpace)) {
+                LogError(adaptExt,
+                        SP_INTERNAL_ADAPTER_ERROR,
+                        __LINE__);
+
+                RhelDbgPrint(TRACE_LEVEL_FATAL, " Range validation failed %I64x for %x bytes\n",
+                            pBar->BasePA.QuadPart,
+                            pBar->uLength);
+
+                return NULL;
+            }
+#endif
             pBar->pBase = StorPortGetDeviceBase(
                 adaptExt,
                 PCIBus,

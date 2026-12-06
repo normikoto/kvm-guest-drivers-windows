@@ -32,7 +32,7 @@
 #define ___VIOSTOR_H__
 
 #include <ntddk.h>
-#include <storport.h>
+#include "viostor_port.h"
 
 #include "osdep.h"
 #include "virtio_pci.h"
@@ -231,9 +231,11 @@ typedef struct _ADAPTER_EXTENSION {
     VIRTIO_BAR            pci_bars[PCI_TYPE0_ADDRESSES];
     ULONG                 system_io_bus_number;
     ULONG                 slot_number;
+#ifdef USE_STORPORT
     ULONG                 perfFlags;
     PSTOR_DPC             dpc;
     BOOLEAN               dpc_ok;
+#endif
     BOOLEAN               check_condition;
     SENSE_INFO            sense_info;
     BOOLEAN               removed;

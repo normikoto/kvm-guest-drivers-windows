@@ -31,7 +31,7 @@
 #define ___VIOSTOR_TRACING_H___
 
 #include <ntddk.h>
-#include <storport.h>
+#include "viostor_port.h"
 #include <stdarg.h>
 
 //#define DBG 1
@@ -40,7 +40,7 @@
 
 
 
-#if !defined(DBG) && ((OSVERSION_MASK & NTDDI_VERSION) > NTDDI_VISTA)
+#if defined(USE_STORPORT) && !defined(DBG) && ((OSVERSION_MASK & NTDDI_VERSION) > NTDDI_VISTA)
 #define EVENT_TRACING 1
 #endif
 

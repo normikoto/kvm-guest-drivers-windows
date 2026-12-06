@@ -122,7 +122,9 @@ RhelDoFlush(
     else {
         VioStorVQUnlock(DeviceExtension, MessageId, &LockHandle, FALSE);
         RhelDbgPrint(TRACE_LEVEL_ERROR, " Can not add packet to queue %d.\n", QueueNumber);
+#ifdef USE_STORPORT
         StorPortBusy(DeviceExtension, 2);
+#endif
     }
     if (notify) {
         virtqueue_notify(vq);
@@ -192,7 +194,9 @@ RhelDoReadWrite(PVOID DeviceExtension,
     else {
         VioStorVQUnlock(DeviceExtension, MessageId, &LockHandle, FALSE);
         RhelDbgPrint(TRACE_LEVEL_ERROR, " Can not add packet to queue %d.\n", QueueNumber);
+#ifdef USE_STORPORT
         StorPortBusy(DeviceExtension, 2);
+#endif
     }
     if (notify) {
         virtqueue_notify(vq);
@@ -328,7 +332,9 @@ RhelDoUnMap(
     else {
         VioStorVQUnlock(DeviceExtension, MessageId, &LockHandle, FALSE);
         RhelDbgPrint(TRACE_LEVEL_ERROR, " Can not add packet to queue %d.\n", QueueNumber);
+#ifdef USE_STORPORT
         StorPortBusy(DeviceExtension, 2);
+#endif
     }
     if (notify) {
         RhelDbgPrint(TRACE_LEVEL_INFORMATION, " %s virtqueue_notify %d.\n", __FUNCTION__,  QueueNumber);
@@ -413,7 +419,9 @@ RhelGetSerialNumber(
     else {
         VioStorVQUnlock(DeviceExtension, MessageId, &LockHandle, FALSE);
         RhelDbgPrint(TRACE_LEVEL_ERROR, " Can not add packet to queue %d.\n", QueueNumber);
+#ifdef USE_STORPORT
         StorPortBusy(DeviceExtension, 2);
+#endif
     }
     if (notify) {
         virtqueue_notify(vq);
@@ -643,6 +651,7 @@ VioStorVQLock(
     RhelDbgPrint(TRACE_LEVEL_VERBOSE, " ---> MessageID = %d isr = %d\n",  MessageID, isr);
 
     adaptExt = (PADAPTER_EXTENSION)DeviceExtension;
+#ifdef USE_STORPORT
     if (!isr) {
         if (adaptExt->msix_enabled) {
             if (adaptExt->num_queues > 1) {
@@ -661,6 +670,11 @@ VioStorVQLock(
             StorPortAcquireSpinLock(DeviceExtension, InterruptLock, NULL, LockHandle);
         }
     }
+#else
+    /* ScsiPort already holds the interrupt lock in HwStartIo and HwInterrupt. */
+    UNREFERENCED_PARAMETER(adaptExt);
+    UNREFERENCED_PARAMETER(LockHandle);
+#endif
     RhelDbgPrint(TRACE_LEVEL_VERBOSE, " <--- MessageID = %d\n", MessageID);
 }
 
@@ -676,6 +690,7 @@ VioStorVQUnlock(
     RhelDbgPrint(TRACE_LEVEL_VERBOSE, " ---> MessageID = %d isr = %d\n", MessageID, isr);
     adaptExt = (PADAPTER_EXTENSION)DeviceExtension;
 
+#ifdef USE_STORPORT
     if (!isr) {
         if (adaptExt->msix_enabled) {
             if (adaptExt->num_queues > 1) {
@@ -689,5 +704,9 @@ VioStorVQUnlock(
             StorPortReleaseSpinLock(DeviceExtension, LockHandle);
         }
     }
+#else
+    UNREFERENCED_PARAMETER(adaptExt);
+    UNREFERENCED_PARAMETER(LockHandle);
+#endif
     RhelDbgPrint(TRACE_LEVEL_VERBOSE, " <--- MessageID = %d\n", MessageID);
 }

@@ -77,6 +77,7 @@ VirtIoBuildIo(
     IN PSCSI_REQUEST_BLOCK Srb
     );
 
+#ifdef USE_STORPORT
 VOID
 CompleteDpcRoutine(
     IN PSTOR_DPC  Dpc,
@@ -84,6 +85,7 @@ CompleteDpcRoutine(
     IN PVOID SystemArgument1,
     IN PVOID SystemArgument2
     ) ;
+#endif
 #ifdef MSI_SUPPORTED
 BOOLEAN
 VirtIoMSInterruptRoutine (
@@ -97,6 +99,14 @@ VirtIoStartIo(
     IN PVOID DeviceExtension,
     IN PSCSI_REQUEST_BLOCK Srb
     );
+
+#ifndef USE_STORPORT
+BOOLEAN
+VirtIoScsiPortStartIo(
+    IN PVOID DeviceExtension,
+    IN PSCSI_REQUEST_BLOCK Srb
+    );
+#endif
 
 ULONG
 VirtIoFindAdapter(
@@ -217,6 +227,11 @@ DriverEntry(
     HW_INITIALIZATION_DATA hwInitData;
     ULONG                  initResult;
 
+#ifndef USE_STORPORT
+    UCHAR venId[4]  = {'1', 'A', 'F', '4'};
+    UCHAR devId[4]  = {'1', '0', '0', '1'};
+#endif
+
 #ifdef EVENT_TRACING
     STORAGE_TRACE_INIT_INFO initInfo;
 #else
@@ -239,11 +254,15 @@ DriverEntry(
 
     hwInitData.HwFindAdapter            = VirtIoFindAdapter;
     hwInitData.HwInitialize             = VirtIoHwInitialize;
+#ifdef USE_STORPORT
     hwInitData.HwStartIo                = VirtIoStartIo;
+    hwInitData.HwBuildIo                = VirtIoBuildIo;
+#else
+    hwInitData.HwStartIo                = VirtIoScsiPortStartIo;
+#endif
     hwInitData.HwInterrupt              = VirtIoInterrupt;
     hwInitData.HwResetBus               = VirtIoResetBus;
     hwInitData.HwAdapterControl         = VirtIoAdapterControl;
-    hwInitData.HwBuildIo                = VirtIoBuildIo;
     hwInitData.NeedPhysicalAddresses    = TRUE;
     hwInitData.TaggedQueuing            = TRUE;
     hwInitData.AutoRequestSense         = TRUE;
@@ -254,12 +273,23 @@ DriverEntry(
 
     hwInitData.AdapterInterfaceType     = PCIBus;
 
+#ifndef USE_STORPORT
+    hwInitData.VendorIdLength           = 4;
+    hwInitData.VendorId                 = venId;
+    hwInitData.DeviceIdLength           = 4;
+    hwInitData.DeviceId                 = devId;
+#endif
+
     /* Virtio doesn't specify the number of BARs used by the device; it may
      * be one, it may be more. PCI_TYPE0_ADDRESSES, the theoretical maximum
      * on PCI, is a safe upper bound.
      */
     hwInitData.NumberOfAccessRanges     = PCI_TYPE0_ADDRESSES;
+#ifdef USE_STORPORT
     hwInitData.MapBuffers               = STOR_MAP_NON_READ_WRITE_BUFFERS;
+#else
+    hwInitData.MapBuffers               = TRUE;
+#endif
 #if (NTDDI_VERSION > NTDDI_WIN7)
     hwInitData.SrbTypeFlags = SRB_TYPE_FLAG_STORAGE_REQUEST_BLOCK;
 #endif
@@ -361,8 +391,12 @@ VirtIoFindAdapter(
     ConfigInfo->Dma64BitAddresses      = TRUE;
     ConfigInfo->WmiDataProvider        = FALSE;
     ConfigInfo->AlignmentMask          = 0x3;
+#ifdef USE_STORPORT
     ConfigInfo->MapBuffers             = STOR_MAP_NON_READ_WRITE_BUFFERS;
     ConfigInfo->SynchronizationModel   = StorSynchronizeFullDuplex;
+#else
+    ConfigInfo->MapBuffers             = TRUE;
+#endif
 #ifdef MSI_SUPPORTED
     ConfigInfo->HwMSInterruptRoutine   = VirtIoMSInterruptRoutine;
     ConfigInfo->InterruptSynchronizationMode=InterruptSynchronizePerMessage;
@@ -556,7 +590,9 @@ VirtIoFindAdapter(
     }
     if (!adaptExt->dump_mode) {
         adaptExt->poolAllocationSize += ROUND_TO_CACHE_LINES(sizeof(SRB_EXTENSION));
+#ifdef USE_STORPORT
         adaptExt->poolAllocationSize += ROUND_TO_CACHE_LINES(sizeof(STOR_DPC) * max_queues);
+#endif
     }
     if (max_queues > MAX_QUEUES_PER_DEVICE_DEFAULT)
     {
@@ -603,6 +639,7 @@ VirtIoFindAdapter(
     return SP_RETURN_FOUND;
 }
 
+#ifdef USE_STORPORT
 BOOLEAN
 VirtIoPassiveInitializeRoutine (
     IN PVOID DeviceExtension
@@ -618,6 +655,7 @@ VirtIoPassiveInitializeRoutine (
     adaptExt->dpc_ok = TRUE;
     return TRUE;
 }
+#endif
 
 static BOOLEAN InitializeVirtualQueues(PADAPTER_EXTENSION adaptExt)
 {
@@ -725,8 +763,10 @@ VirtIoHwInitialize(
     PADAPTER_EXTENSION adaptExt;
     BOOLEAN            ret = FALSE;
     ULONGLONG          guestFeatures = 0;
+#ifdef USE_STORPORT
     PERF_CONFIGURATION_DATA perfData = { 0 };
     ULONG              status = STOR_STATUS_SUCCESS;
+#endif
 #ifdef MSI_SUPPORTED
     MESSAGE_INTERRUPT_INFORMATION msi_info = { 0 };
 #endif
@@ -792,6 +832,7 @@ VirtIoHwInitialize(
 
     ret = TRUE;
 
+#ifdef USE_STORPORT
     if (!adaptExt->dump_mode)
     {
         if ((adaptExt->num_queues > 1) && (adaptExt->perfFlags == 0)) {
@@ -867,6 +908,7 @@ VirtIoHwInitialize(
             ret = StorPortEnablePassiveInitialization(DeviceExtension, VirtIoPassiveInitializeRoutine);
         }
     }
+#endif
 
     if (ret) {
         virtio_device_ready(&adaptExt->vdev);
@@ -900,6 +942,7 @@ VirtIoStartIo(
             CompleteRequestWithStatus(DeviceExtension, (PSRB_TYPE)Srb, SRB_STATUS_SUCCESS);
             return TRUE;
         }
+#ifdef USE_STORPORT
         case SRB_FUNCTION_PNP: {
             UCHAR SrbStatus = SRB_STATUS_SUCCESS;
             ULONG SrbPnPFlags;
@@ -927,6 +970,7 @@ VirtIoStartIo(
             CompleteRequestWithStatus(DeviceExtension, (PSRB_TYPE)Srb, SrbStatus);
             return TRUE;
         }
+#endif
         case SRB_FUNCTION_POWER:
         case SRB_FUNCTION_RESET_BUS:
         case SRB_FUNCTION_RESET_DEVICE:
@@ -1076,6 +1120,34 @@ VirtIoStartIo(
     return TRUE;
 }
 
+
+#ifndef USE_STORPORT
+/*
+ * ScsiPort has no HwBuildIo, and it sends a miniport no further request
+ * until the miniport asks for one. Do the VirtIoBuildIo work here, then
+ * VirtIoStartIo, then ask for the next request. MultipleRequestPerLu is
+ * set, so NextLuRequest lets ScsiPort send more requests to the LU while
+ * this one is still in the virtqueue. A request that does not fit in the
+ * virtqueue is completed with SRB_STATUS_BUSY and ScsiPort retries it.
+ */
+BOOLEAN
+VirtIoScsiPortStartIo(
+    IN PVOID DeviceExtension,
+    IN PSCSI_REQUEST_BLOCK Srb
+    )
+{
+    /* The SRB may be completed below: note which LU it is for first. */
+    UCHAR PathId   = SRB_PATH_ID(Srb);
+    UCHAR TargetId = SRB_TARGET_ID(Srb);
+    UCHAR Lun      = SRB_LUN(Srb);
+
+    if (VirtIoBuildIo(DeviceExtension, Srb)) {
+        VirtIoStartIo(DeviceExtension, Srb);
+    }
+    ScsiPortNotification(NextLuRequest, DeviceExtension, PathId, TargetId, Lun);
+    return TRUE;
+}
+#endif
 
 BOOLEAN
 VirtIoInterrupt(
@@ -1237,7 +1309,13 @@ VirtIoBuildIo(
     ULONG                 sgMaxElements;
     PADAPTER_EXTENSION    adaptExt;
     PSRB_EXTENSION        srbExt;
+#ifdef USE_STORPORT
     PSTOR_SCATTER_GATHER_LIST sgList;
+#else
+    PUCHAR                dataBuffer;
+    ULONG                 bytesLeft;
+    ULONG                 fragLen;
+#endif
     ULONGLONG             lba;
     ULONG                 blocks;
 
@@ -1304,6 +1382,7 @@ VirtIoBuildIo(
         SRB_SET_DATA_TRANSFER_LENGTH(Srb, (blocks * adaptExt->info.blk_size));
     }
 
+#ifdef USE_STORPORT
     sgList = StorPortGetScatterGatherList(DeviceExtension, Srb);
     if (!sgList) {
         RhelDbgPrint(TRACE_LEVEL_ERROR, " no SGL\n");
@@ -1317,6 +1396,29 @@ VirtIoBuildIo(
         srbExt->sg[sgElement].physAddr = sgList->List[i].PhysicalAddress;
         srbExt->sg[sgElement].length   = sgList->List[i].Length;
     }
+#else
+    /* ScsiPort has no scatter/gather list: walk the buffer one physically
+     * contiguous fragment at a time.
+     */
+    UNREFERENCED_PARAMETER(i);
+    UNREFERENCED_PARAMETER(sgMaxElements);
+    dataBuffer = (PUCHAR)SRB_DATA_BUFFER(Srb);
+    bytesLeft  = SRB_DATA_TRANSFER_LENGTH(Srb);
+    for (sgElement = 1; bytesLeft && (sgElement <= MAX_PHYS_SEGMENTS + 1); sgElement++) {
+        srbExt->sg[sgElement].physAddr = ScsiPortGetPhysicalAddress(DeviceExtension, Srb, dataBuffer, &fragLen);
+        if (fragLen > bytesLeft) {
+            fragLen = bytesLeft;
+        }
+        srbExt->sg[sgElement].length = fragLen;
+        dataBuffer += fragLen;
+        bytesLeft  -= fragLen;
+    }
+    if (bytesLeft) {
+        RhelDbgPrint(TRACE_LEVEL_ERROR, " transfer needs more than %d fragments\n", MAX_PHYS_SEGMENTS + 1);
+        CompleteRequestWithStatus(DeviceExtension, (PSRB_TYPE)Srb, SRB_STATUS_BAD_FUNCTION);
+        return FALSE;
+    }
+#endif
 
     srbExt->vbr.out_hdr.sector = lba;
     srbExt->vbr.out_hdr.ioprio = 0;
@@ -1570,11 +1672,13 @@ RhelScsiGetInquiryData(
         SRB_SET_DATA_TRANSFER_LENGTH(Srb, dataLen);
     }
 
+#ifdef USE_STORPORT
     StorPortSetDeviceQueueDepth(DeviceExtension,
         SRB_PATH_ID(Srb),
         SRB_TARGET_ID(Srb),
         SRB_LUN(Srb),
         adaptExt->queue_depth);
+#endif
 #if (NTDDI_VERSION > NTDDI_WIN7)
     attributes.DeviceAttentionSupported = 1;
     attributes.AsyncNotificationSupported = 1;
@@ -1920,6 +2024,7 @@ CompleteDPC(
     IN ULONG MessageID
     )
 {
+#ifdef USE_STORPORT
     PADAPTER_EXTENSION  adaptExt = (PADAPTER_EXTENSION)DeviceExtension;
 
     if(!adaptExt->dump_mode && adaptExt->dpc_ok) {
@@ -1929,6 +2034,11 @@ CompleteDPC(
                          ULongToPtr(FALSE));
         return TRUE;
     }
+#else
+    /* No DPCs on ScsiPort: the caller completes requests in the ISR. */
+    UNREFERENCED_PARAMETER(DeviceExtension);
+    UNREFERENCED_PARAMETER(MessageID);
+#endif
     return FALSE;
 }
 
@@ -2085,6 +2195,7 @@ VioStorCompleteRequest(
 }
 
 #pragma warning(disable: 4100 4701)
+#ifdef USE_STORPORT
 VOID
 CompleteDpcRoutine(
     IN PSTOR_DPC  Dpc,
@@ -2096,6 +2207,7 @@ CompleteDpcRoutine(
     ULONG MessageID = PtrToUlong(SystemArgument1);
     VioStorCompleteRequest(Context, MessageID, FALSE);
 }
+#endif
 
 VOID
 LogError(
