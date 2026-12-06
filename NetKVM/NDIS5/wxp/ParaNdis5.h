@@ -54,6 +54,17 @@ typedef struct _NDIS_PACKET_8021Q_INFO
     };
 } NDIS_PACKET_8021Q_INFO, *PNDIS_PACKET_8021Q_INFO;
 #pragma warning(pop)
+
+// NDIS 5.1 shorthands with NDIS 5.0 equivalents
+#ifndef NdisQueryPacketLength
+#define NdisQueryPacketLength(_Packet, _TotalPacketLength) \
+    NdisQueryPacket(_Packet, NULL, NULL, NULL, _TotalPacketLength)
+#endif
+
+#ifndef NDIS_TASK_TCP_LARGE_SEND_V0
+// version field of NDIS_TASK_TCP_LARGE_SEND, 0 in NDIS 5.0 as well
+#define NDIS_TASK_TCP_LARGE_SEND_V0 0
+#endif
 #endif
 
 
