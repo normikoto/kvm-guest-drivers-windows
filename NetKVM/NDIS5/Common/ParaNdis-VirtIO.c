@@ -45,7 +45,7 @@ static u32 ReadVirtIODeviceRegister(ULONG_PTR ulRegister)
     ULONG ulValue;
 
     if (ulRegister & ~PORT_MASK) {
-        NdisReadRegisterUlong(ulRegister, &ulValue);
+        NdisReadRegisterUlong((PULONG)ulRegister, &ulValue);
     } else {
         NdisRawReadPortUlong(ulRegister, &ulValue);
     }
@@ -70,7 +70,7 @@ static u8 ReadVirtIODeviceByte(ULONG_PTR ulRegister)
     u8 bValue;
 
     if (ulRegister & ~PORT_MASK) {
-        NdisReadRegisterUchar(ulRegister, &bValue);
+        NdisReadRegisterUchar((PUCHAR)ulRegister, &bValue);
     } else {
         NdisRawReadPortUchar(ulRegister, &bValue);
     }
@@ -95,7 +95,7 @@ static u16 ReadVirtIODeviceWord(ULONG_PTR ulRegister)
     u16 wValue;
 
     if (ulRegister & ~PORT_MASK) {
-        NdisReadRegisterUshort(ulRegister, &wValue);
+        NdisReadRegisterUshort((PUSHORT)ulRegister, &wValue);
     } else {
         NdisRawReadPortUshort(ulRegister, &wValue);
     }
@@ -367,6 +367,29 @@ static void vdev_sleep(void *context, unsigned int msecs)
     NdisMSleep(1000 * msecs);
 }
 
+#if defined(_MSC_VER) && _MSC_VER < 1400
+/* no designated initializers before Visual C++ 2005; same order as the struct */
+VirtIOSystemOps ParaNdisSystemOps = {
+    ReadVirtIODeviceByte,           /* vdev_read_byte */
+    ReadVirtIODeviceWord,           /* vdev_read_word */
+    ReadVirtIODeviceRegister,       /* vdev_read_dword */
+    WriteVirtIODeviceByte,          /* vdev_write_byte */
+    WriteVirtIODeviceWord,          /* vdev_write_word */
+    WriteVirtIODeviceRegister,      /* vdev_write_dword */
+    mem_alloc_contiguous_pages,     /* mem_alloc_contiguous_pages */
+    mem_free_contiguous_pages,      /* mem_free_contiguous_pages */
+    mem_get_physical_address,       /* mem_get_physical_address */
+    mem_alloc_nonpaged_block,       /* mem_alloc_nonpaged_block */
+    mem_free_nonpaged_block,        /* mem_free_nonpaged_block */
+    pci_read_config_byte,           /* pci_read_config_byte */
+    pci_read_config_word,           /* pci_read_config_word */
+    pci_read_config_dword,          /* pci_read_config_dword */
+    pci_get_resource_len,           /* pci_get_resource_len */
+    pci_map_address_range,          /* pci_map_address_range */
+    vdev_get_msix_vector,           /* vdev_get_msix_vector */
+    vdev_sleep,                     /* vdev_sleep */
+};
+#else
 VirtIOSystemOps ParaNdisSystemOps = {
     .vdev_read_byte = ReadVirtIODeviceByte,
     .vdev_read_word = ReadVirtIODeviceWord,
@@ -387,3 +410,4 @@ VirtIOSystemOps ParaNdisSystemOps = {
     .vdev_get_msix_vector = vdev_get_msix_vector,
     .vdev_sleep = vdev_sleep,
 };
+#endif

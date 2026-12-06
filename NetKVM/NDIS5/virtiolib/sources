@@ -2,6 +2,9 @@
 # NDIS5 tree builds with the DDK without touching the VirtIO directory.
 # BUILD only handles sources in this directory or its parent, so each
 # .c file here just #includes the real one from the VirtIO directory.
+# The virtio 1.0 (modern) and packed ring code is replaced by stubs
+# (*-stub.c): the driver uses legacy devices only, and that code needs
+# a newer compiler and newer headers.
 TARGETNAME=virtiolib
 TARGETTYPE=DRIVER_LIBRARY
 TARGETPATH=obj
@@ -13,6 +16,6 @@ INCLUDES=..\..\..\VirtIO
 
 SOURCES=VirtIOPCICommon.c \
         VirtIOPCILegacy.c \
-        VirtIOPCIModern.c \
+        VirtIOPCIModern-stub.c \
         VirtIORing.c      \
-        VirtIORing-Packed.c
+        VirtIORing-Packed-stub.c

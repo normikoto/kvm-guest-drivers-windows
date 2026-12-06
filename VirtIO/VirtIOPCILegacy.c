@@ -249,6 +249,24 @@ static void vio_legacy_del_vq(VirtIOQueueInfo *info)
     mem_free_contiguous_pages(vdev, info->queue);
 }
 
+#if defined(_MSC_VER) && _MSC_VER < 1400
+/* no designated initializers before Visual C++ 2005; same order as the struct */
+static const struct virtio_device_ops virtio_pci_device_ops = {
+    vio_legacy_get_config,          /* get_config */
+    vio_legacy_set_config,          /* set_config */
+    NULL,                           /* get_config_generation */
+    vio_legacy_get_status,          /* get_status */
+    vio_legacy_set_status,          /* set_status */
+    vio_legacy_reset,               /* reset */
+    vio_legacy_get_features,        /* get_features */
+    vio_legacy_set_features,        /* set_features */
+    vio_legacy_set_config_vector,   /* set_config_vector */
+    vio_legacy_set_queue_vector,    /* set_queue_vector */
+    vio_legacy_query_vq_alloc,      /* query_queue_alloc */
+    vio_legacy_setup_vq,            /* setup_queue */
+    vio_legacy_del_vq,              /* delete_queue */
+};
+#else
 static const struct virtio_device_ops virtio_pci_device_ops = {
     .get_config = vio_legacy_get_config,
     .set_config = vio_legacy_set_config,
@@ -264,6 +282,7 @@ static const struct virtio_device_ops virtio_pci_device_ops = {
     .setup_queue = vio_legacy_setup_vq,
     .delete_queue = vio_legacy_del_vq,
 };
+#endif
 
 /* Legacy device initialization */
 NTSTATUS vio_legacy_initialize(VirtIODevice *vdev)

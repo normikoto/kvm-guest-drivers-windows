@@ -24,6 +24,17 @@ typedef PCI_COMMON_CONFIG PCI_COMMON_HEADER, *PPCI_COMMON_HEADER;
 
 #define ENOSPC 1
 
+#if defined(_X86_) && defined(_MSC_VER) && _MSC_VER < 1400 && !defined(KeMemoryBarrier)
+// Not in the Windows 2000 headers; this is how later headers implement
+// it on x86: a locked instruction is a full memory barrier.
+static __inline void VirtioMemoryBarrier(void)
+{
+    LONG Barrier;
+    InterlockedExchange(&Barrier, 0);
+}
+#define KeMemoryBarrier VirtioMemoryBarrier
+#endif
+
 #ifndef ARRAYSIZE
 #define ARRAYSIZE(A) (sizeof(A) / sizeof((A)[0]))
 #endif

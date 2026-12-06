@@ -299,8 +299,10 @@ NDIS_STATUS ParaNdis_OidQueryCommon(PARANDIS_ADAPTER *pContext, tOidDesc *pOid)
                 NDIS_MAC_OPTION_NO_LOOPBACK;
             if (IsPrioritySupported(pContext))
                 options |= NDIS_MAC_OPTION_8021P_PRIORITY;
+#ifdef NDIS_MAC_OPTION_8021Q_VLAN
             if (IsVlanSupported(pContext))
                 options |= NDIS_MAC_OPTION_8021Q_VLAN;
+#endif
             SETINFO(ul, options);
         }
         break;
@@ -418,11 +420,13 @@ NDIS_STATUS ParaNdis_OidQueryCommon(PARANDIS_ADAPTER *pContext, tOidDesc *pOid)
     case OID_802_3_MAC_OPTIONS:
         SETINFO(ul, 0);
         break;
+#ifdef OID_GEN_VLAN_ID
     case OID_GEN_VLAN_ID:
         SETINFO(ul, pContext->VlanId);
         if (!IsVlanSupported(pContext))
             status = NDIS_STATUS_NOT_SUPPORTED;
         break;
+#endif
     case OID_GEN_CURRENT_LOOKAHEAD:
         if (!pContext->DummyLookAhead) pContext->DummyLookAhead = pContext->MaxPacketSize.nMaxFullSizeOS;
         pInfo  = &pContext->DummyLookAhead;
@@ -506,7 +510,9 @@ const char *ParaNdis_OidName(NDIS_OID oid)
     MAKECASE(OID_GEN_INIT_TIME_MS)
     MAKECASE(OID_GEN_RESET_COUNTS)
     MAKECASE(OID_GEN_MEDIA_SENSE_COUNTS)
+#ifdef OID_GEN_VLAN_ID
     MAKECASE(OID_GEN_VLAN_ID)
+#endif
     MAKECASE(OID_PNP_CAPABILITIES)
     MAKECASE(OID_PNP_SET_POWER)
     MAKECASE(OID_PNP_QUERY_POWER)
@@ -528,12 +534,22 @@ const char *ParaNdis_OidName(NDIS_OID oid)
     MAKECASE(OID_802_3_XMIT_HEARTBEAT_FAILURE)
     MAKECASE(OID_802_3_XMIT_TIMES_CRS_LOST)
     MAKECASE(OID_802_3_XMIT_LATE_COLLISIONS)
+#ifdef OID_GEN_MACHINE_NAME
     MAKECASE(OID_GEN_MACHINE_NAME)
+#endif
     MAKECASE(OID_TCP_TASK_OFFLOAD)
+#ifdef OID_TCP_OFFLOAD_PARAMETERS
     MAKECASE(OID_TCP_OFFLOAD_PARAMETERS)
+#endif
+#ifdef OID_OFFLOAD_ENCAPSULATION
     MAKECASE(OID_OFFLOAD_ENCAPSULATION)
+#endif
+#ifdef OID_IP4_OFFLOAD_STATS
     MAKECASE(OID_IP4_OFFLOAD_STATS)
+#endif
+#ifdef OID_IP6_OFFLOAD_STATS
     MAKECASE(OID_IP6_OFFLOAD_STATS)
+#endif
     default:
         {
             static UCHAR buffer[9];
