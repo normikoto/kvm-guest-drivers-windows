@@ -24,6 +24,10 @@ typedef PCI_COMMON_CONFIG PCI_COMMON_HEADER, *PPCI_COMMON_HEADER;
 
 #define ENOSPC 1
 
+#ifndef ARRAYSIZE
+#define ARRAYSIZE(A) (sizeof(A) / sizeof((A)[0]))
+#endif
+
 #if !defined(__cplusplus) && !defined(bool)
 // Important note: in MSFT C++ bool length is 1 bytes
 // C++ does not define length of bool

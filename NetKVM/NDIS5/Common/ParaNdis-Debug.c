@@ -145,8 +145,20 @@ DEBUGPRINTFUNC VirtioDebugPrintProc = DebugPrint;
 #else //DPFLTR_MASK
 #pragma message("DebugPrint for Win2K")
 
-DEBUGPRINTFUNC pDebugPrint = DbgPrint;
-DEBUGPRINTFUNC VirtioDebugPrintProc = DbgPrint;
+// DbgPrint takes a non-const PCH format in the Windows 2000 headers,
+// so it cannot be assigned to DEBUGPRINTFUNC directly.
+static void DebugPrint(const char *fmt, ...)
+{
+    char buf[256];
+    va_list list;
+    va_start(list, fmt);
+    if (RtlStringCbVPrintfA(buf, sizeof(buf), fmt, list) != STATUS_INVALID_PARAMETER)
+        DbgPrint((PCH)"%s", buf);
+    va_end(list);
+}
+
+DEBUGPRINTFUNC pDebugPrint = DebugPrint;
+DEBUGPRINTFUNC VirtioDebugPrintProc = DebugPrint;
 
 #endif //DPFLTR_MASK
 #endif //!defined(WPP_EVENT_TRACING) || defined(WPP_USE_BYPASS)
