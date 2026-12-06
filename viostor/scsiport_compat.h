@@ -42,6 +42,252 @@
 
 #include <scsi.h>
 
+/*
+ * The Windows Server 2003 DDK predates NTDDI_VERSION. Without these, a test
+ * such as (NTDDI_VERSION >= NTDDI_WIN7) would compare 0 with 0 and be true.
+ */
+#ifndef NTDDI_VERSION
+#define NTDDI_WIN2K                     0x05000000
+#define NTDDI_WINXP                     0x05010000
+#define NTDDI_WS03                      0x05020000
+#define NTDDI_VISTA                     0x06000000
+#define NTDDI_WIN7                      0x06010000
+#define NTDDI_WIN8                      0x06020000
+#define NTDDI_VERSION                   NTDDI_WIN2K
+#endif
+
+#ifndef SCSIOP_READ16
+/*
+ * The Windows 2000 scsi.h of the 2003 DDK predates 12- and 16-byte CDBs,
+ * VPD pages and the newer sense codes. Provide what viostor uses, as the
+ * newer headers define it.
+ */
+#define SCSIOP_READ12                   0xA8
+#define SCSIOP_WRITE12                  0xAA
+#define SCSIOP_WRITE_VERIFY12           0xAE
+#define SCSIOP_READ16                   0x88
+#define SCSIOP_WRITE16                  0x8A
+#define SCSIOP_WRITE_VERIFY16           0x8E
+#define SCSIOP_VERIFY16                 0x8F
+#define SCSIOP_SYNCHRONIZE_CACHE16      0x91
+#define SCSIOP_READ_CAPACITY16          0x9E
+#define SCSIOP_RESERVE_UNIT10           0x56
+#define SCSIOP_RELEASE_UNIT10           0x57
+
+#define SCSI_ADSENSE_WRITE_PROTECT      0x27
+#define SCSI_ADSENSE_PARAMETERS_CHANGED 0x2A
+
+#define MODE_PAGE_VENDOR_SPECIFIC       0x00
+
+/* Never sent by ScsiPort on Windows 2000, but named in VirtIoStartIo. */
+#define SRB_FUNCTION_RESET_LOGICAL_UNIT 0x20
+#define SRB_FUNCTION_POWER              0x24
+
+#define VPD_SUPPORTED_PAGES             0x00
+#define VPD_SERIAL_NUMBER               0x80
+#define VPD_DEVICE_IDENTIFIERS          0x83
+
+/*
+ * CDB in this scsi.h has no CDB6INQUIRY3, CDB16 or READ_CAPACITY16 member,
+ * and a union cannot be extended. Use a CDB union of our own with the
+ * members viostor uses, laid out as in scsi.h; SRB_CDB() and every CDB
+ * pointer in viostor are PCDB, which is redirected to it.
+ */
+typedef union _VIOSTOR_CDB {
+    struct {
+        UCHAR OperationCode;
+        UCHAR Immediate : 1;
+        UCHAR CommandUniqueBits : 4;
+        UCHAR LogicalUnitNumber : 3;
+        UCHAR CommandUniqueBytes[3];
+        UCHAR Link : 1;
+        UCHAR Flag : 1;
+        UCHAR Reserved : 4;
+        UCHAR VendorUnique : 2;
+    } CDB6GENERIC;
+    struct {
+        UCHAR OperationCode;
+        UCHAR LogicalBlockMsb1 : 5;
+        UCHAR LogicalUnitNumber : 3;
+        UCHAR LogicalBlockMsb0;
+        UCHAR LogicalBlockLsb;
+        UCHAR TransferBlocks;
+        UCHAR Control;
+    } CDB6READWRITE;
+    struct {
+        UCHAR OperationCode;
+        UCHAR EnableVitalProductData : 1;
+        UCHAR CommandSupportData : 1;
+        UCHAR Reserved1 : 6;
+        UCHAR PageCode;
+        UCHAR Reserved2;
+        UCHAR AllocationLength;
+        UCHAR Control;
+    } CDB6INQUIRY3;
+    struct {
+        UCHAR OperationCode;
+        UCHAR RelativeAddress : 1;
+        UCHAR Reserved1 : 2;
+        UCHAR ForceUnitAccess : 1;
+        UCHAR DisablePageOut : 1;
+        UCHAR LogicalUnitNumber : 3;
+        UCHAR LogicalBlockByte0;
+        UCHAR LogicalBlockByte1;
+        UCHAR LogicalBlockByte2;
+        UCHAR LogicalBlockByte3;
+        UCHAR Reserved2;
+        UCHAR TransferBlocksMsb;
+        UCHAR TransferBlocksLsb;
+        UCHAR Control;
+    } CDB10;
+    struct {
+        UCHAR OperationCode;
+        UCHAR RelativeAddress : 1;
+        UCHAR Reserved1 : 2;
+        UCHAR ForceUnitAccess : 1;
+        UCHAR DisablePageOut : 1;
+        UCHAR LogicalUnitNumber : 3;
+        UCHAR LogicalBlock[4];
+        UCHAR TransferLength[4];
+        UCHAR Reserved2;
+        UCHAR Control;
+    } CDB12;
+    struct {
+        UCHAR OperationCode;
+        UCHAR Reserved1 : 3;
+        UCHAR ForceUnitAccess : 1;
+        UCHAR DisablePageOut : 1;
+        UCHAR Protection : 3;
+        UCHAR LogicalBlock[8];
+        UCHAR TransferLength[4];
+        UCHAR Reserved2;
+        UCHAR Control;
+    } CDB16;
+    struct {
+        UCHAR OperationCode;
+        UCHAR ServiceAction : 5;
+        UCHAR Reserved1 : 3;
+        UCHAR LogicalBlock[8];
+        UCHAR BlockCount[4];
+        UCHAR PMI : 1;
+        UCHAR Reserved2 : 7;
+        UCHAR Control;
+    } READ_CAPACITY16;
+    struct {
+        UCHAR OperationCode;
+        UCHAR Reserved1 : 3;
+        UCHAR Dbd : 1;
+        UCHAR Reserved2 : 1;
+        UCHAR LogicalUnitNumber : 3;
+        UCHAR PageCode : 6;
+        UCHAR Pc : 2;
+        UCHAR Reserved3;
+        UCHAR AllocationLength;
+        UCHAR Control;
+    } MODE_SENSE;
+    UCHAR AsByte[16];
+} VIOSTOR_CDB, *PVIOSTOR_CDB;
+#define PCDB PVIOSTOR_CDB
+
+/* INQUIRYDATA has the whole version byte; ANSIVersion is its low bits. */
+#define ANSIVersion Versions
+
+typedef struct _READ_CAPACITY_DATA_EX {
+    LARGE_INTEGER LogicalBlockAddress;
+    ULONG BytesPerBlock;
+} READ_CAPACITY_DATA_EX, *PREAD_CAPACITY_DATA_EX;
+
+typedef union _EIGHT_BYTE {
+    struct {
+        UCHAR Byte0;
+        UCHAR Byte1;
+        UCHAR Byte2;
+        UCHAR Byte3;
+        UCHAR Byte4;
+        UCHAR Byte5;
+        UCHAR Byte6;
+        UCHAR Byte7;
+    };
+    ULONGLONG AsULongLong;
+} EIGHT_BYTE, *PEIGHT_BYTE;
+
+#define REVERSE_BYTES_QUAD(Destination, Source) {           \
+    PEIGHT_BYTE d = (PEIGHT_BYTE)(Destination);             \
+    PEIGHT_BYTE s = (PEIGHT_BYTE)(Source);                  \
+    d->Byte7 = s->Byte0;                                    \
+    d->Byte6 = s->Byte1;                                    \
+    d->Byte5 = s->Byte2;                                    \
+    d->Byte4 = s->Byte3;                                    \
+    d->Byte3 = s->Byte4;                                    \
+    d->Byte2 = s->Byte5;                                    \
+    d->Byte1 = s->Byte6;                                    \
+    d->Byte0 = s->Byte7;                                    \
+}
+
+typedef enum _VPD_CODE_SET {
+    VpdCodeSetReserved = 0,
+    VpdCodeSetBinary = 1,
+    VpdCodeSetAscii = 2,
+    VpdCodeSetUTF8 = 3
+} VPD_CODE_SET, *PVPD_CODE_SET;
+
+typedef enum _VPD_IDENTIFIER_TYPE {
+    VpdIdentifierTypeVendorSpecific = 0,
+    VpdIdentifierTypeVendorId = 1,
+    VpdIdentifierTypeEUI64 = 2,
+    VpdIdentifierTypeFCPHName = 3,
+    VpdIdentifierTypePortRelative = 4,
+    VpdIdentifierTypeTargetPortGroup = 5,
+    VpdIdentifierTypeLogicalUnitGroup = 6,
+    VpdIdentifierTypeMD5LogicalUnitId = 7,
+    VpdIdentifierTypeSCSINameString = 8
+} VPD_IDENTIFIER_TYPE, *PVPD_IDENTIFIER_TYPE;
+
+/* zero-sized trailing arrays, as in the newer scsi.h */
+#pragma warning(push)
+#pragma warning(disable: 4200)
+
+typedef struct _VPD_SUPPORTED_PAGES_PAGE {
+    UCHAR DeviceType : 5;
+    UCHAR DeviceTypeQualifier : 3;
+    UCHAR PageCode;
+    UCHAR Reserved;
+    UCHAR PageLength;
+    UCHAR SupportedPageList[0];
+} VPD_SUPPORTED_PAGES_PAGE, *PVPD_SUPPORTED_PAGES_PAGE;
+
+typedef struct _VPD_SERIAL_NUMBER_PAGE {
+    UCHAR DeviceType : 5;
+    UCHAR DeviceTypeQualifier : 3;
+    UCHAR PageCode;
+    UCHAR Reserved;
+    UCHAR PageLength;
+    UCHAR SerialNumber[0];
+} VPD_SERIAL_NUMBER_PAGE, *PVPD_SERIAL_NUMBER_PAGE;
+
+typedef struct _VPD_IDENTIFICATION_DESCRIPTOR {
+    UCHAR CodeSet : 4;          /* VPD_CODE_SET */
+    UCHAR Reserved : 4;
+    UCHAR IdentifierType : 4;   /* VPD_IDENTIFIER_TYPE */
+    UCHAR Association : 2;
+    UCHAR Reserved2 : 2;
+    UCHAR Reserved3;
+    UCHAR IdentifierLength;
+    UCHAR Identifier[0];
+} VPD_IDENTIFICATION_DESCRIPTOR, *PVPD_IDENTIFICATION_DESCRIPTOR;
+
+typedef struct _VPD_IDENTIFICATION_PAGE {
+    UCHAR DeviceType : 5;
+    UCHAR DeviceTypeQualifier : 3;
+    UCHAR PageCode;
+    UCHAR Reserved;
+    UCHAR PageLength;
+    UCHAR Descriptors[0];
+} VPD_IDENTIFICATION_PAGE, *PVPD_IDENTIFICATION_PAGE;
+
+#pragma warning(pop)
+#endif /* SCSIOP_READ16 */
+
 typedef SCSI_PHYSICAL_ADDRESS STOR_PHYSICAL_ADDRESS, *PSTOR_PHYSICAL_ADDRESS;
 
 /*
