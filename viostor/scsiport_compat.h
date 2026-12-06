@@ -321,7 +321,20 @@ typedef struct _STARTIO_PERFORMANCE_PARAMETERS {
     ULONG MessageNumber;
     ULONG ChannelNumber;
 } STARTIO_PERFORMANCE_PARAMETERS, *PSTARTIO_PERFORMANCE_PARAMETERS;
-#define StorPortGetStartIoPerfParams(h, s, p)   STOR_STATUS_UNSUCCESSFUL
+
+static __inline ULONG
+StorPortGetStartIoPerfParams(
+    IN PVOID HwDeviceExtension,
+    IN PSCSI_REQUEST_BLOCK Srb,
+    IN OUT PSTARTIO_PERFORMANCE_PARAMETERS StartIoPerfParams
+    )
+{
+    UNREFERENCED_PARAMETER(HwDeviceExtension);
+    UNREFERENCED_PARAMETER(Srb);
+    StartIoPerfParams->MessageNumber = 0;
+    StartIoPerfParams->ChannelNumber = 0;
+    return STOR_STATUS_UNSUCCESSFUL;
+}
 
 /* Same arguments in both port drivers. */
 #define StorPortInitialize              ScsiPortInitialize
