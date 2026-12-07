@@ -634,8 +634,8 @@ VIOSerialPortRead(
 		else
 		{
 			ASSERT (pport->PendingReadRequest == NULL);
-			status = WdfRequestMarkCancelableEx(Request,
-				VIOSerialPortReadRequestCancel);
+			status = VIOSerialRequestMarkCancelable(Request,
+				VIOSerialPortReadRequestCancel, &pport->ReadMarking);
 			if (!NT_SUCCESS(status))
 			{
 				length = 0;
@@ -761,6 +761,15 @@ VIOSerialPortReadRequestCancel(
 
     TraceEvents(TRACE_LEVEL_ERROR, DBG_WRITE, "-->%s called on request 0x%p\n", __FUNCTION__, Request);
 
+#ifdef VIOSERIAL_NO_MARK_CANCELABLE_EX
+    if (VIOSerialCancelledWhileMarking(Request, &pdoData->port->ReadMarking))
+    {
+        // VIOSerialPortRead holds InBufLock and completes the request
+        TraceEvents(TRACE_LEVEL_INFORMATION, DBG_WRITE, "<-- %s cancelled while marking\n", __FUNCTION__);
+        return;
+    }
+#endif
+
     // synchronize with VIOSerialQueuesInterruptDpc because the pending
     // request is not guaranteed to be alive after we return from this callback
     WdfSpinLockAcquire(pdoData->port->InBufLock);
@@ -781,6 +790,16 @@ VOID VIOSerialPortWriteRequestCancel(IN WDFREQUEST Request)
     TraceEvents(TRACE_LEVEL_INFORMATION, DBG_WRITE, "--> %s Request: 0x%p\n",
         __FUNCTION__, Request);
 
+#ifdef VIOSERIAL_NO_MARK_CANCELABLE_EX
+    if (VIOSerialCancelledWhileMarking(Request, &Port->WriteMarking))
+    {
+        // DmaWriteCallback holds OutVqLock and completes the request
+        TraceEvents(TRACE_LEVEL_INFORMATION, DBG_WRITE,
+            "<-- %s cancelled while marking\n", __FUNCTION__);
+        return;
+    }
+#endif
+
     // synchronize with VIOSerialReclaimConsumedBuffers because the pending
     // request is not guaranteed to be alive after we return from this callback
     WdfSpinLockAcquire(Port->OutVqLock);
@@ -800,6 +819,60 @@ VOID VIOSerialPortWriteRequestCancel(IN WDFREQUEST Request)
 
     TraceEvents(TRACE_LEVEL_INFORMATION, DBG_WRITE, "<-- %s\n", __FUNCTION__);
 }
+
+#ifdef VIOSERIAL_NO_MARK_CANCELABLE_EX
+/*
+ * KMDF before 1.9 has no WdfRequestMarkCancelableEx, only
+ * WdfRequestMarkCancelable, which returns nothing and, if the request is
+ * already cancelled, calls the cancel routine before it returns. Both
+ * callers mark the request while holding the spinlock that its cancel
+ * routine takes (InBufLock, OutVqLock), so that would deadlock.
+ *
+ * *Marking (ReadMarking, WriteMarking) holds the request while it is being
+ * marked. A cancel routine that finds its own request there takes it out
+ * with VIOSerialCancelledWhileMarking and returns at once, without taking
+ * the lock or completing the request. That covers both the cancel routine
+ * called from inside WdfRequestMarkCancelable and one that runs on another
+ * processor before marking is done. If the request is gone from *Marking
+ * afterwards, this returns STATUS_CANCELLED and the caller completes the
+ * request, as when WdfRequestMarkCancelableEx fails. Otherwise the request
+ * is cancelable, and a later cancel routine finds *Marking cleared and
+ * waits for the lock as usual.
+ *
+ * Each *Marking is only set with its lock held, so at most one request is
+ * being marked through it at a time.
+ */
+NTSTATUS
+VIOSerialMarkCancelable(
+    IN WDFREQUEST Request,
+    IN PFN_WDF_REQUEST_CANCEL EvtRequestCancel,
+    IN OUT PVOID *Marking
+    )
+{
+    ASSERT(*Marking == NULL);
+    // A plain store will do: a cancel routine only runs, and reads it, once
+    // WdfRequestMarkCancelable has made the request cancelable.
+    *Marking = Request;
+
+    WdfRequestMarkCancelable(Request, EvtRequestCancel);
+
+    if (InterlockedCompareExchangePointer(Marking, NULL, Request) != Request)
+    {
+        // the cancel routine has run and left the request to us
+        return STATUS_CANCELLED;
+    }
+    return STATUS_SUCCESS;
+}
+
+BOOLEAN
+VIOSerialCancelledWhileMarking(
+    IN WDFREQUEST Request,
+    IN OUT PVOID *Marking
+    )
+{
+    return InterlockedCompareExchangePointer(Marking, NULL, Request) == Request;
+}
+#endif
 
 VOID
 VIOSerialPortDeviceControl(
@@ -1256,6 +1329,11 @@ VIOSerialEvtChildListIdentificationDescriptionDuplicate(
     dst->PendingReadRequest = src->PendingReadRequest;
     dst->WriteQueue = src->WriteQueue;
     dst->IoctlQueue = src->IoctlQueue;
+
+#ifdef VIOSERIAL_NO_MARK_CANCELABLE_EX
+    dst->ReadMarking = NULL;
+    dst->WriteMarking = NULL;
+#endif
 
     TraceEvents(TRACE_LEVEL_INFORMATION, DBG_CREATE_CLOSE, "<-- %s\n", __FUNCTION__);
     return STATUS_SUCCESS;

@@ -168,6 +168,13 @@ typedef struct _tagVioSerialPort
 
     WDFQUEUE            WriteQueue;
     WDFQUEUE            IoctlQueue;
+
+#ifdef VIOSERIAL_NO_MARK_CANCELABLE_EX
+    // The read/write request being marked cancelable, see
+    // VIOSerialMarkCancelable. Set under InBufLock/OutVqLock.
+    PVOID               ReadMarking;
+    PVOID               WriteMarking;
+#endif
 } VIOSERIAL_PORT, *PVIOSERIAL_PORT;
 
 WDF_DECLARE_CONTEXT_TYPE_WITH_NAME(VIOSERIAL_PORT, SerialPortGetData)
@@ -326,6 +333,31 @@ EVT_WDF_IO_QUEUE_IO_STOP _IRQL_requires_(PASSIVE_LEVEL) VIOSerialPortReadIoStop;
 EVT_WDF_IO_QUEUE_IO_STOP _IRQL_requires_(PASSIVE_LEVEL) VIOSerialPortWriteIoStop;
 EVT_WDF_IO_QUEUE_IO_DEVICE_CONTROL _IRQL_requires_(PASSIVE_LEVEL) VIOSerialPortDeviceControl;
 EVT_WDF_REQUEST_CANCEL VIOSerialPortWriteRequestCancel;
+
+// Marks a request cancelable while holding the lock its cancel routine
+// takes. Returns STATUS_CANCELLED, without calling the cancel routine, if
+// the request is already cancelled; the caller then completes it.
+#ifdef VIOSERIAL_NO_MARK_CANCELABLE_EX
+// KMDF before 1.9 (Windows 2000 build): no WdfRequestMarkCancelableEx
+NTSTATUS
+VIOSerialMarkCancelable(
+    IN WDFREQUEST Request,
+    IN PFN_WDF_REQUEST_CANCEL EvtRequestCancel,
+    IN OUT PVOID *Marking
+);
+
+BOOLEAN
+VIOSerialCancelledWhileMarking(
+    IN WDFREQUEST Request,
+    IN OUT PVOID *Marking
+);
+
+#define VIOSerialRequestMarkCancelable(Request, EvtRequestCancel, Marking) \
+    VIOSerialMarkCancelable(Request, EvtRequestCancel, Marking)
+#else
+#define VIOSerialRequestMarkCancelable(Request, EvtRequestCancel, Marking) \
+    WdfRequestMarkCancelableEx(Request, EvtRequestCancel)
+#endif
 
 EVT_WDF_DEVICE_FILE_CREATE VIOSerialPortCreate;
 EVT_WDF_FILE_CLOSE VIOSerialPortClose;

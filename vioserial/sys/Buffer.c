@@ -107,8 +107,8 @@ DmaWriteCallback(PVIRTIO_DMA_TRANSACTION_PARAMS params)
         goto error;
     }
 
-    status = WdfRequestMarkCancelableEx(Entry->Request,
-        VIOSerialPortWriteRequestCancel);
+    status = VIOSerialRequestMarkCancelable(Entry->Request,
+        VIOSerialPortWriteRequestCancel, &Port->WriteMarking);
 
     if (!NT_SUCCESS(status))
     {

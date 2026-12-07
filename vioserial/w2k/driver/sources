@@ -14,7 +14,9 @@ KMDF_VERSION_MAJOR=1
 VIOSER_VERSION_DEFINES=-D_NT_TARGET_MAJ=50 -D_RHEL_RELEASE_VERSION_=6 \
                        -D_BUILD_MAJOR_VERSION_=101 -D_BUILD_MINOR_VERSION_=58000
 
-C_DEFINES=$(C_DEFINES) $(VIOSER_VERSION_DEFINES)
+# KMDF 1.7 has no WdfRequestMarkCancelableEx, see VIOSerialMarkCancelable
+C_DEFINES=$(C_DEFINES) -DVIOSERIAL_NO_MARK_CANCELABLE_EX \
+          $(VIOSER_VERSION_DEFINES)
 
 # WPP tracing is off: trace.h enables it only after Vista, so the
 # TraceEvents debug print path is used and no .tmh files are needed.
