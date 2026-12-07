@@ -1,0 +1,87 @@
+;/*++
+;
+;Module Name:
+;    vioser-w2k.inf
+;
+;Abstract:
+;    VirtIO serial device, KMDF 1.7 driver for Windows 2000 (x86).
+;    Hand-written from vioser.inx for the WDK 6001.18002 build:
+;    no NT$ARCH$ decorations, legacy virtio device (DEV_1003) only,
+;    no MSI settings, no catalog, and the KMDF 1.7 co-installer.
+;
+;Installation Notes:
+;    Put this file in the same folder as vioser.sys
+;    (driver\objfre_w2k_x86\i386 after "build -cZ"), together with
+;    WdfCoInstaller01007.dll from the WDK (redist\wdf\x86), then use
+;    Device Manager > Update Driver > "Have Disk" and point at that folder.
+;    KMDF 1.7 needs Windows 2000 SP4. The driver is not signed; accept the
+;    unsigned driver warning.
+;    Start QEMU with -device virtio-serial-pci,disable-modern=on
+;
+;--*/
+
+[Version]
+Signature   = "$Windows NT$"
+Class       = System
+ClassGUID   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %VENDOR%
+DriverVer   = 12/07/2026,50.6.101.58000
+
+[SourceDisksNames]
+1 = %DiskId1%,,,""
+
+[SourceDisksFiles]
+vioser.sys               = 1,,
+WdfCoInstaller01007.dll  = 1,,
+
+[DestinationDirs]
+DefaultDestDir                            = 12
+VirtioSerial_Device_CoInstaller_CopyFiles = 11
+
+[Manufacturer]
+%VENDOR% = VirtioSerial
+
+[VirtioSerial]
+%VirtioSerial.DeviceDesc% = VirtioSerial_Device, PCI\VEN_1AF4&DEV_1003&SUBSYS_00031AF4&REV_00, PCI\VEN_1AF4&DEV_1003
+
+[VirtioSerial_Device.NT]
+CopyFiles = Drivers_Dir
+
+[Drivers_Dir]
+vioser.sys
+
+;-------------- Service installation
+
+[VirtioSerial_Device.NT.Services]
+AddService = VirtioSerial, 0x00000002, VirtioSerial_Service_Inst
+
+[VirtioSerial_Service_Inst]
+DisplayName    = %VirtioSerial.ServiceDesc%
+ServiceType    = 1 ;%SERVICE_KERNEL_DRIVER%
+StartType      = 3 ;%SERVICE_DEMAND_START%
+ErrorControl   = 1 ;%SERVICE_ERROR_NORMAL%
+ServiceBinary  = %12%\vioser.sys
+
+;-------------- KMDF 1.7 co-installer
+
+[VirtioSerial_Device.NT.CoInstallers]
+AddReg    = VirtioSerial_Device_CoInstaller_AddReg
+CopyFiles = VirtioSerial_Device_CoInstaller_CopyFiles
+
+[VirtioSerial_Device_CoInstaller_AddReg]
+HKR, , CoInstallers32, 0x00010000, "WdfCoInstaller01007.dll,WdfCoInstaller"
+
+[VirtioSerial_Device_CoInstaller_CopyFiles]
+WdfCoInstaller01007.dll
+
+[VirtioSerial_Device.NT.Wdf]
+KmdfService = VirtioSerial, VirtioSerial_wdfsect
+
+[VirtioSerial_wdfsect]
+KmdfLibraryVersion = 1.7
+
+[Strings]
+VENDOR                   = "vioserial for Windows 2000 (unofficial build)"
+VirtioSerial.DeviceDesc  = "VirtIO Serial Driver"
+VirtioSerial.ServiceDesc = "VirtIO Serial Service"
+DiskId1                  = "VirtIO Serial Installation Disk #1"
