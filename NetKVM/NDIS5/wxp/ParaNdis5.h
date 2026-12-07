@@ -32,9 +32,12 @@
 #include "ndis56common.h"
 
 #ifndef NDIS51_MINIPORT
-// NDIS 5.0 (Windows 2000) carries only the 802.1p priority, in the per-packet
-// info slot NDIS 5.1 renamed from Ieee8021pPriority to Ieee8021QInfo, and has
-// no NDIS_PACKET_8021Q_INFO. Same layout as NDIS 5.1: priority in bits 0-2.
+#ifndef NTDDI_VERSION
+// The Windows 2000 ndis.h of the Windows Server 2003 DDK (which predates
+// NTDDI_VERSION; the WDK has it): NDIS 5.0 carries only the 802.1p priority,
+// in the per-packet info slot NDIS 5.1 renamed from Ieee8021pPriority to
+// Ieee8021QInfo, and has no NDIS_PACKET_8021Q_INFO. Same layout as NDIS 5.1:
+// priority in bits 0-2. The WDK ndis.h has both for NDIS 5.0 builds too.
 #define Ieee8021QInfo Ieee8021pPriority
 
 #pragma warning(push)
@@ -54,6 +57,7 @@ typedef struct _NDIS_PACKET_8021Q_INFO
     };
 } NDIS_PACKET_8021Q_INFO, *PNDIS_PACKET_8021Q_INFO;
 #pragma warning(pop)
+#endif // NTDDI_VERSION
 
 // NDIS 5.1 shorthands with NDIS 5.0 equivalents
 #ifndef NdisQueryPacketLength
