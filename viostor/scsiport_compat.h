@@ -43,16 +43,29 @@
 #include <scsi.h>
 
 /*
- * The Windows Server 2003 DDK predates NTDDI_VERSION. Without these, a test
- * such as (NTDDI_VERSION >= NTDDI_WIN7) would compare 0 with 0 and be true.
+ * The Windows Server 2003 DDK predates NTDDI_VERSION, and WDK 6001 predates
+ * NTDDI_WIN7 and NTDDI_WIN8. Without these, a test such as
+ * (NTDDI_VERSION >= NTDDI_WIN7) would compare with 0 and be true.
  */
-#ifndef NTDDI_VERSION
+#ifndef NTDDI_WIN2K
 #define NTDDI_WIN2K                     0x05000000
+#endif
+#ifndef NTDDI_WINXP
 #define NTDDI_WINXP                     0x05010000
+#endif
+#ifndef NTDDI_WS03
 #define NTDDI_WS03                      0x05020000
+#endif
+#ifndef NTDDI_VISTA
 #define NTDDI_VISTA                     0x06000000
+#endif
+#ifndef NTDDI_WIN7
 #define NTDDI_WIN7                      0x06010000
+#endif
+#ifndef NTDDI_WIN8
 #define NTDDI_WIN8                      0x06020000
+#endif
+#ifndef NTDDI_VERSION
 #define NTDDI_VERSION                   NTDDI_WIN2K
 #endif
 

@@ -1,5 +1,5 @@
 # Shared VirtIO library (..\..\..\VirtIO), built here so that the
-# viostor Windows 2000 tree builds with the DDK without touching the
+# viostor Windows 2000 tree builds with the DDK or WDK without touching the
 # VirtIO directory. Same as NetKVM\NDIS5\virtiolib.
 # BUILD only handles sources in this directory or its parent, so each
 # .c file here just #includes the real one from the VirtIO directory.
@@ -10,8 +10,12 @@ TARGETNAME=virtiolib
 TARGETTYPE=DRIVER_LIBRARY
 TARGETPATH=obj
 
+!INCLUDE ..\..\..\Tools\w2k-ddk.inc
+
 # The 2003 DDK has no PCI_COMMON_HEADER, see osdep.h
+!IFDEF DDK2003
 C_DEFINES=$(C_DEFINES) -DVIRTIO_NO_PCI_COMMON_HEADER
+!ENDIF
 
 INCLUDES=..\..\..\VirtIO
 

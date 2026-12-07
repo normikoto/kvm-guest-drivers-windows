@@ -2,10 +2,21 @@ TARGETNAME=ndiscommon
 TARGETTYPE=DRIVER_LIBRARY
 TARGETPATH=obj
 
-C_DEFINES=$(C_DEFINES) -DNDIS_MINIPORT_DRIVER -DNDIS50_MINIPORT=1 -DBINARY_COMPATIBLE=0 \
-          -DVIRTIO_NO_PCI_COMMON_HEADER -DNETKVM_DDK2003
+!INCLUDE ..\..\..\Tools\w2k-ddk.inc
 
-INCLUDES=.;..\..\..\VirtIO;..\ddk2003
+# NETKVM_DDK2003 leaves out what the Windows 2000 headers lack; it is
+# needed with either kit.
+C_DEFINES=$(C_DEFINES) -DNDIS_MINIPORT_DRIVER -DNDIS50_MINIPORT=1 -DBINARY_COMPATIBLE=0 \
+          -DNETKVM_DDK2003
+
+INCLUDES=.;..\..\..\VirtIO
+
+!IFDEF DDK2003
+# The 2003 DDK has no PCI_COMMON_HEADER (see osdep.h) and no sal.h
+# (..\ddk2003 has an empty one). The WDK has both: keep them out of the way.
+C_DEFINES=$(C_DEFINES) -DVIRTIO_NO_PCI_COMMON_HEADER
+INCLUDES=$(INCLUDES);..\ddk2003
+!ENDIF
 
 SOURCES=ParaNdis-Common.c \
         ParaNdis-Debug.c  \
