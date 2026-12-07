@@ -98,15 +98,17 @@ static BOOLEAN FindCommonBuffer(
     WdfSpinLockAcquire(pWdfDriver->DmaSpinlock);
     n = WdfCollectionGetCount(pWdfDriver->MemoryBlockCollection);
     for (i = 0; i < n; ++i) {
+        PVIRTIO_WDF_MEMORY_BLOCK_CONTEXT context;
+        ULONG_PTR currentVaStart;
         obj = WdfCollectionGetItem(pWdfDriver->MemoryBlockCollection, i);
         if (!obj) {
             break;
         }
-        PVIRTIO_WDF_MEMORY_BLOCK_CONTEXT context = GetMemoryBlockContext(obj);
+        context = GetMemoryBlockContext(obj);
         if (context->bToBeDeleted && !bRemoval) {
             continue;
         }
-        ULONG_PTR currentVaStart = (ULONG_PTR)context->pVirtualAddress;
+        currentVaStart = (ULONG_PTR)context->pVirtualAddress;
         if (va >= currentVaStart && va < (currentVaStart + context->Length)) {
             *ppa = context->PhysicalAddress;
             *pOffset = va - currentVaStart;
@@ -237,6 +239,7 @@ static void FreeSlice(PVIRTIO_DMA_MEMORY_SLICED p, PVOID va)
 {
     PHYSICAL_ADDRESS pa;
     size_t offset;
+    ULONG index;
     if (!FindCommonBuffer(p->drv, va, &pa, &offset, FALSE)) {
         DPrintf(0, "%s: block with va %p not found\n", __FUNCTION__, va);
         return;
@@ -246,7 +249,7 @@ static void FreeSlice(PVIRTIO_DMA_MEMORY_SLICED p, PVOID va)
             (ULONG)offset, p->slice);
         return;
     }
-    ULONG index = (ULONG)(offset / p->slice);
+    index = (ULONG)(offset / p->slice);
     if (!RtlTestBit(&p->bitmap, index)) {
         DPrintf(0, "%s: bit %d is NOT set\n", __FUNCTION__, index);
         return;
@@ -314,13 +317,14 @@ BOOLEAN OnDmaTransactionProgramDma(
 )
 {
     PVIRTIO_WDF_DMA_TRANSACTION_CONTEXT ctx = GetDmaTransactionContext(Transaction);
+    BOOLEAN bFailed;
     RefTransaction(ctx);
     ctx->parameters.transaction = Transaction;
     ctx->parameters.sgList = SgList;
     DPrintf(1, "-->%s %p %d frags\n", __FUNCTION__,
         Transaction,
         SgList->NumberOfElements);
-    BOOLEAN bFailed = !ctx->callback(&ctx->parameters);
+    bFailed = !ctx->callback(&ctx->parameters);
     DPrintf(1, "<--%s %s\n", __FUNCTION__, bFailed ? "Failed" : "OK");
     DerefTransaction(ctx);
     return TRUE;
@@ -334,6 +338,7 @@ BOOLEAN VirtIOWdfDeviceDmaTxAsync(VirtIODevice *vdev,
     WDFDMATRANSACTION tr;
     WDF_OBJECT_ATTRIBUTES attr;
     NTSTATUS status;
+    PVIRTIO_WDF_DMA_TRANSACTION_CONTEXT ctx;
     WDF_OBJECT_ATTRIBUTES_INIT_CONTEXT_TYPE(&attr, VIRTIO_WDF_DMA_TRANSACTION_CONTEXT);
     attr.EvtDestroyCallback = OnDmaTransactionDestroy;
     status = WdfDmaTransactionCreate(pWdfDriver->DmaEnabler, &attr, &tr);
@@ -341,7 +346,7 @@ BOOLEAN VirtIOWdfDeviceDmaTxAsync(VirtIODevice *vdev,
         DPrintf(0, "%s FAILED(create) %X\n", __FUNCTION__, status);
         return FALSE;
     }
-    PVIRTIO_WDF_DMA_TRANSACTION_CONTEXT ctx = GetDmaTransactionContext(tr);
+    ctx = GetDmaTransactionContext(tr);
     RtlZeroMemory(ctx, sizeof(*ctx));
     ctx->parameters = *params;
     ctx->callback = callback;

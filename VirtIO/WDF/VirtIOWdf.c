@@ -121,6 +121,7 @@ NTSTATUS VirtIOWdfSetDriverFeatures(PVIRTIO_WDF_DRIVER pWdfDriver,
 {
     ULONGLONG uFeatures = 0, uDeviceFeatures = VirtIOWdfGetDeviceFeatures(pWdfDriver);
     char drvTag[sizeof(pWdfDriver->MemoryTag) + 1];
+    u8 status;
 
     drvTag[sizeof(pWdfDriver->MemoryTag)] = 0;
     RtlCopyMemory(drvTag, &pWdfDriver->MemoryTag, sizeof(pWdfDriver->MemoryTag));
@@ -145,7 +146,7 @@ NTSTATUS VirtIOWdfSetDriverFeatures(PVIRTIO_WDF_DRIVER pWdfDriver,
     uFeatures &= ~uFeaturesOff;
 
     /* make sure that we always follow the status bit-setting protocol */
-    u8 status = virtio_get_status(&pWdfDriver->VIODevice);
+    status = virtio_get_status(&pWdfDriver->VIODevice);
     if (!(status & VIRTIO_CONFIG_S_ACKNOWLEDGE)) {
         virtio_add_status(&pWdfDriver->VIODevice, VIRTIO_CONFIG_S_ACKNOWLEDGE);
     }
@@ -161,6 +162,7 @@ NTSTATUS VirtIOWdfSetDriverFeatures(PVIRTIO_WDF_DRIVER pWdfDriver,
 static NTSTATUS VirtIOWdfFinalizeFeatures(PVIRTIO_WDF_DRIVER pWdfDriver)
 {
     NTSTATUS status = STATUS_SUCCESS;
+    u8 dev_status;
 
     if (!pWdfDriver->uFeatures) {
         /* specific driver does not have any special features requirements */
@@ -170,7 +172,7 @@ static NTSTATUS VirtIOWdfFinalizeFeatures(PVIRTIO_WDF_DRIVER pWdfDriver)
         return status;
     }
 
-    u8 dev_status = virtio_get_status(&pWdfDriver->VIODevice);
+    dev_status = virtio_get_status(&pWdfDriver->VIODevice);
     if (!(dev_status & VIRTIO_CONFIG_S_ACKNOWLEDGE)) {
         virtio_add_status(&pWdfDriver->VIODevice, VIRTIO_CONFIG_S_ACKNOWLEDGE);
     }
