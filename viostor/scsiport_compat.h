@@ -61,6 +61,11 @@
 #endif
 #ifndef NTDDI_WIN7
 #define NTDDI_WIN7                      0x06010000
+/*
+ * Headers that predate Windows 7 (the 2003 DDK, WDK 6001): INQUIRYDATA has
+ * the whole version byte; ANSIVersion is its low bits.
+ */
+#define ANSIVersion Versions
 #endif
 #ifndef NTDDI_WIN8
 #define NTDDI_WIN8                      0x06020000
@@ -201,9 +206,6 @@ typedef union _VIOSTOR_CDB {
     UCHAR AsByte[16];
 } VIOSTOR_CDB, *PVIOSTOR_CDB;
 #define PCDB PVIOSTOR_CDB
-
-/* INQUIRYDATA has the whole version byte; ANSIVersion is its low bits. */
-#define ANSIVersion Versions
 
 typedef struct _READ_CAPACITY_DATA_EX {
     LARGE_INTEGER LogicalBlockAddress;

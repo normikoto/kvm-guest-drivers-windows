@@ -367,8 +367,8 @@ static void vdev_sleep(void *context, unsigned int msecs)
     NdisMSleep(1000 * msecs);
 }
 
-#if defined(_MSC_VER) && _MSC_VER < 1400
-/* no designated initializers before Visual C++ 2005; same order as the struct */
+#if defined(_MSC_VER) && _MSC_VER < 1800
+/* no C designated initializers before Visual C++ 2013; same order as the struct */
 VirtIOSystemOps ParaNdisSystemOps = {
     ReadVirtIODeviceByte,           /* vdev_read_byte */
     ReadVirtIODeviceWord,           /* vdev_read_word */
