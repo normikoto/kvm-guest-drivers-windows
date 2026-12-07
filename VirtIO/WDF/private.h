@@ -35,6 +35,14 @@
 #include <wdf.h>
 #include "kdebugprint.h"
 
+#if defined(NTDDI_WINXP) && (NTDDI_VERSION < NTDDI_WINXP)
+/* RtlTestBit and RtlClearBit are Windows XP and later */
+#define RtlTestBit(BitMapHeader, BitNumber) \
+    ((BOOLEAN)RtlCheckBit(BitMapHeader, BitNumber))
+#define RtlClearBit(BitMapHeader, BitNumber) \
+    RtlClearBits(BitMapHeader, BitNumber, 1)
+#endif
+
 typedef struct virtio_wdf_bar {
     SINGLE_LIST_ENTRY ListEntry;
 

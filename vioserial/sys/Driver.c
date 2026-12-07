@@ -60,7 +60,7 @@ NTSTATUS DriverEntry(IN PDRIVER_OBJECT  DriverObject,
     WDFDRIVER              Driver;
     PDRIVER_CONTEXT        Context;
 
-#if (NTDDI_VERSION > NTDDI_WIN7)
+#if defined(NTDDI_WIN7) && (NTDDI_VERSION > NTDDI_WIN7)
     ExInitializeDriverRuntime(DrvRtPoolNxOptIn);
 #endif
     InitializeDebugPrints(DriverObject, RegistryPath);

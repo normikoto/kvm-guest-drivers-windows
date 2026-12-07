@@ -226,6 +226,29 @@ extern void WriteVirtIODeviceByte(ULONG_PTR ulRegister, u8 bValue);
 extern u16 ReadVirtIODeviceWord(ULONG_PTR ulRegister);
 extern void WriteVirtIODeviceWord(ULONG_PTR ulRegister, u16 bValue);
 
+/* C designated initializers need Visual C++ 2013 or later */
+#if defined(_MSC_VER) && _MSC_VER < 1800
+VirtIOSystemOps VirtIOWdfSystemOps = {
+    ReadVirtIODeviceByte,       /* vdev_read_byte */
+    ReadVirtIODeviceWord,       /* vdev_read_word */
+    ReadVirtIODeviceRegister,   /* vdev_read_dword */
+    WriteVirtIODeviceByte,      /* vdev_write_byte */
+    WriteVirtIODeviceWord,      /* vdev_write_word */
+    WriteVirtIODeviceRegister,  /* vdev_write_dword */
+    mem_alloc_contiguous_pages, /* mem_alloc_contiguous_pages */
+    mem_free_contiguous_pages,  /* mem_free_contiguous_pages */
+    mem_get_physical_address,   /* mem_get_physical_address */
+    mem_alloc_nonpaged_block,   /* mem_alloc_nonpaged_block */
+    mem_free_nonpaged_block,    /* mem_free_nonpaged_block */
+    pci_read_config_byte,       /* pci_read_config_byte */
+    pci_read_config_word,       /* pci_read_config_word */
+    pci_read_config_dword,      /* pci_read_config_dword */
+    pci_get_resource_len,       /* pci_get_resource_len */
+    pci_map_address_range,      /* pci_map_address_range */
+    vdev_get_msix_vector,       /* vdev_get_msix_vector */
+    vdev_sleep,                 /* vdev_sleep */
+};
+#else
 VirtIOSystemOps VirtIOWdfSystemOps = {
     .vdev_read_byte = ReadVirtIODeviceByte,
     .vdev_read_word = ReadVirtIODeviceWord,
@@ -246,3 +269,4 @@ VirtIOSystemOps VirtIOWdfSystemOps = {
     .vdev_get_msix_vector = vdev_get_msix_vector,
     .vdev_sleep = vdev_sleep,
 };
+#endif

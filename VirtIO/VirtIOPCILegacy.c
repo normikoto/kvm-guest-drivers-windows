@@ -249,7 +249,8 @@ static void vio_legacy_del_vq(VirtIOQueueInfo *info)
     mem_free_contiguous_pages(vdev, info->queue);
 }
 
-#if defined(_MSC_VER) && _MSC_VER < 1400
+/* C designated initializers need Visual C++ 2013 or later */
+#if defined(_MSC_VER) && _MSC_VER < 1800
 /* no designated initializers before Visual C++ 2005; same order as the struct */
 static const struct virtio_device_ops virtio_pci_device_ops = {
     vio_legacy_get_config,          /* get_config */

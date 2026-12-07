@@ -39,7 +39,7 @@
 #define PORT_MASK 0xFFFF
 
 /* READ_REGISTER_* and WRITE_REGISTER_* take volatile ptr in newer DDKs */
-#if NTDDI_VERSION >= NTDDI_WIN7
+#if defined(NTDDI_WIN7) && (NTDDI_VERSION >= NTDDI_WIN7)
 #define _VOLATILE volatile
 #else
 #define _VOLATILE

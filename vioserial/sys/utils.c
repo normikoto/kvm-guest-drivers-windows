@@ -78,10 +78,22 @@ static void DebugPrintFuncSerial(const char *format, ...)
 #if defined(PRINT_DEBUG)
 static void DebugPrintFunc(const char *format, ...)
 {
+#if defined(NTDDI_WINXP) && (NTDDI_VERSION < NTDDI_WINXP)
+    // Windows 2000 has no vDbgPrintEx
+    char buf[TEMP_BUFFER_SIZE];
+    va_list list;
+    va_start(list, format);
+    if (NT_SUCCESS(RtlStringCbVPrintfA(buf, sizeof(buf), format, list)))
+    {
+        DbgPrint("%s", buf);
+    }
+    va_end(list);
+#else
     va_list list;
     va_start(list, format);
     vDbgPrintEx(DPFLTR_DEFAULT_ID, 9 | DPFLTR_MASK, format, list);
     va_end(list);
+#endif
 }
 #endif
 
