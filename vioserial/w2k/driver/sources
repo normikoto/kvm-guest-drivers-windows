@@ -1,0 +1,36 @@
+# vioser.sys, KMDF 1.7, for Windows 2000.
+# BUILD only handles sources in this directory or its parent, so each
+# .c and .rc file here just #includes the real one from ..\..\sys.
+TARGETNAME=vioser
+TARGETTYPE=DRIVER
+TARGETPATH=obj
+
+# KMDF 1.7. WDK 6001 reads KMDF_VERSION, later WDKs KMDF_VERSION_MAJOR.
+KMDF_VERSION=1
+KMDF_VERSION_MAJOR=1
+
+# Version stamp: 50.<rhel>.<build major>.<build minor>, matching the
+# viostor and NetKVM Windows 2000 builds. Also used by vioser.rc.
+VIOSER_VERSION_DEFINES=-D_NT_TARGET_MAJ=50 -D_RHEL_RELEASE_VERSION_=6 \
+                       -D_BUILD_MAJOR_VERSION_=101 -D_BUILD_MINOR_VERSION_=58000
+
+C_DEFINES=$(C_DEFINES) $(VIOSER_VERSION_DEFINES)
+
+# WPP tracing is off: trace.h enables it only after Vista, so the
+# TraceEvents debug print path is used and no .tmh files are needed.
+
+INCLUDES=..\..\sys;..\..\..\VirtIO;..\..\..\VirtIO\WDF;..\..\..\Tools
+
+TARGETLIBS=$(DDK_LIB_PATH)\ntstrsafe.lib    \
+           $(DDK_LIB_PATH)\wdmsec.lib       \
+           ..\virtiolib\$(O)\virtiolib.lib  \
+           ..\wdflib\$(O)\virtiolib_wdf.lib
+
+SOURCES=Driver.c  \
+        Device.c  \
+        IsrDpc.c  \
+        Port.c    \
+        Buffer.c  \
+        utils.c   \
+        Control.c \
+        vioser.rc

@@ -1,0 +1,10 @@
+#
+# Windows Driver Kit 6001.18002 build of vioserial for Windows 2000, with
+# KMDF 1.7 (the last KMDF version that supports Windows 2000; the 2003 DDK
+# used for viostor and NetKVM has no KMDF). Run "build -cZ" from this
+# directory in the WDK's Windows 2000 build environment. The order
+# matters: both libraries must exist before the driver links.
+#
+DIRS= virtiolib \
+      wdflib    \
+      driver

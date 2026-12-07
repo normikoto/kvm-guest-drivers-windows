@@ -1,0 +1,22 @@
+# Shared VirtIO library (..\..\..\VirtIO), built here so that the
+# vioserial Windows 2000 tree builds with the WDK without touching the
+# VirtIO directory. Same as viostor\w2k\virtiolib.
+# BUILD only handles sources in this directory or its parent, so each
+# .c file here just #includes the real one from the VirtIO directory.
+# The virtio 1.0 (modern) and packed ring code is replaced by stubs
+# (*-stub.c): the driver uses legacy devices only.
+TARGETNAME=virtiolib
+TARGETTYPE=DRIVER_LIBRARY
+TARGETPATH=obj
+
+# If the WDK's Windows 2000 headers have no PCI_COMMON_HEADER, add
+# -DVIRTIO_NO_PCI_COMMON_HEADER here and in ..\wdflib and ..\driver,
+# see osdep.h.
+
+INCLUDES=..\..\..\VirtIO
+
+SOURCES=VirtIOPCICommon.c \
+        VirtIOPCILegacy.c \
+        VirtIOPCIModern-stub.c \
+        VirtIORing.c      \
+        VirtIORing-Packed-stub.c

@@ -1,0 +1,19 @@
+# KMDF part of the VirtIO library (..\..\..\VirtIO\WDF), the
+# equivalent of VirtioLib-WDF.vcxproj.
+# BUILD only handles sources in this directory or its parent, so each
+# .c file here just #includes the real one from VirtIO\WDF.
+TARGETNAME=virtiolib_wdf
+TARGETTYPE=DRIVER_LIBRARY
+TARGETPATH=obj
+
+# KMDF 1.7. WDK 6001 reads KMDF_VERSION, later WDKs KMDF_VERSION_MAJOR.
+KMDF_VERSION=1
+KMDF_VERSION_MAJOR=1
+
+INCLUDES=..\..\..\VirtIO;..\..\..\VirtIO\WDF
+
+SOURCES=VirtIOWdf.c \
+        Callbacks.c \
+        Dma.c       \
+        MemPortIO.c \
+        PCI.c
