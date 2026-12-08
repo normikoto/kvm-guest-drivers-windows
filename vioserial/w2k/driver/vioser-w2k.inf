@@ -18,6 +18,12 @@
 ;    unsigned driver warning.
 ;    Start QEMU with -device virtio-serial-pci,disable-modern=on
 ;
+;    vioser.sys creates a raw child device for each port (vport0p1, ...).
+;    Windows 2000 does not start a raw device that has no driver installed,
+;    and the port gets no name until it is started, so this INF also
+;    installs the null driver for the ports. If they are listed under
+;    "Other devices", use Update Driver on each and point at this folder.
+;
 ;--*/
 
 [Version]
@@ -43,6 +49,7 @@ VirtioSerial_Device_CoInstaller_CopyFiles = 11
 
 [VirtioSerial]
 %VirtioSerial.DeviceDesc% = VirtioSerial_Device, PCI\VEN_1AF4&DEV_1003&SUBSYS_00031AF4&REV_00, PCI\VEN_1AF4&DEV_1003
+%VirtioSerialPort.DeviceDesc% = VirtioSerialPort_Device, {6FDE7547-1B65-48ae-B628-80BE62016026}\VIOSerialPort
 
 [VirtioSerial_Device.NT]
 CopyFiles = Drivers_Dir
@@ -61,6 +68,14 @@ ServiceType    = 1 ;%SERVICE_KERNEL_DRIVER%
 StartType      = 3 ;%SERVICE_DEMAND_START%
 ErrorControl   = 1 ;%SERVICE_ERROR_NORMAL%
 ServiceBinary  = %12%\vioser.sys
+
+;-------------- Ports: null driver, vioser.sys runs them as raw devices
+
+[VirtioSerialPort_Device.NT]
+; no files
+
+[VirtioSerialPort_Device.NT.Services]
+AddService = , 0x00000002   ; SPSVCINST_ASSOCSERVICE with no service: null driver
 
 ;-------------- KMDF 1.7 co-installer
 
@@ -84,4 +99,5 @@ KmdfLibraryVersion = 1.7
 VENDOR                   = "vioserial for Windows 2000 (unofficial build)"
 VirtioSerial.DeviceDesc  = "VirtIO Serial Driver"
 VirtioSerial.ServiceDesc = "VirtIO Serial Service"
+VirtioSerialPort.DeviceDesc = "VirtIO Serial Port"
 DiskId1                  = "VirtIO Serial Installation Disk #1"
